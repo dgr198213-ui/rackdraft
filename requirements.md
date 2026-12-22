@@ -12,6 +12,7 @@ Aplicación en español para dibujar y documentar sistemas de almacenaje industr
 - Capas para estructura, cotas, circulación, seguridad y anotaciones.
 - Leyenda con símbolos, códigos, descripciones y cantidades.
 - Exportación/documentación imprimible conservando escala, cotas y leyenda.
+- Exportación de plano y BOM en PDF imprimible y DXF descargable.
 
 ## Criterios derivados del manual adjunto
 - Soporte conceptual para planta, alzado y perfil.

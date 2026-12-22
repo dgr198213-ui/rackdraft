@@ -38,7 +38,7 @@ app.innerHTML = `
         <div><div class="brand-name">Rack<span>Draft</span></div><div class="brand-sub">almacenaje / ingeniería</div></div>
       </div>
       <div class="project-meta"><span class="status-dot"></span><span>PROYECTO ACTIVO</span><strong>Centro logístico Norte · Fase 02</strong><small>Actualizado hace 4 min</small></div>
-      <div class="top-actions"><button class="icon-btn" data-action="undo" title="Deshacer">↶</button><button class="icon-btn" data-action="redo" title="Rehacer">↷</button><span class="divider"></span><button class="top-btn" data-action="save"><span class="save-glyph">▣</span> Guardar</button><button class="top-btn primary" data-action="print">Exportar plano <span>↗</span></button><div class="avatar">DG</div></div>
+      <div class="top-actions"><button class="icon-btn" data-action="undo" title="Deshacer">↶</button><button class="icon-btn" data-action="redo" title="Rehacer">↷</button><span class="divider"></span><button class="top-btn" data-action="save"><span class="save-glyph">▣</span> Guardar</button><button class="top-btn primary" data-action="export">Exportar <span>↗</span></button><div class="avatar">DG</div></div>
     </header>
     <div class="workspace">
       <aside class="left-rail">
@@ -103,6 +103,18 @@ app.innerHTML = `
       </aside>
     </div>
     <div class="layers-panel hidden" id="layersPanel"><div class="panel-title"><span>Capas del plano</span><button data-action="layers">×</button></div><div class="layers-list">${Object.entries(layerNames).map(([key,name],i)=>`<div class="layer-row"><span class="layer-visibility">◉</span><span class="layer-color layer-${key}"></span><span>${name}</span><span class="layer-count">${i===0?'4':i===1?'3':i===2?'2':i===3?'1':'—'}</span></div>`).join('')}</div></div>
+    <div class="export-modal hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+      <div class="export-card">
+        <div class="export-head"><div><span class="eyebrow amber">DOCUMENTACIÓN</span><h2 id="exportTitle">Exportar proyecto</h2><p>Genera entregables con escala, cotas y lista de materiales.</p></div><button class="close-inspector" data-action="close-export">×</button></div>
+        <div class="export-summary"><div><span class="export-number" id="export-component-count">6</span><span>componentes en plano</span></div><div><span class="export-number" id="export-bom-count">3</span><span>familias en BOM</span></div><div><span class="export-number">1:100</span><span>escala activa</span></div></div>
+        <div class="export-section-title">PLANO TÉCNICO</div>
+        <div class="export-options"><button class="export-option" data-action="export-plan-pdf"><span class="file-icon pdf">PDF</span><span><strong>Plano completo</strong><small>Imprimir / guardar como PDF</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-plan-dxf"><span class="file-icon dxf">DXF</span><span><strong>Plano CAD</strong><small>Geometría compatible con AutoCAD</small></span><span class="arrow">↓</span></button></div>
+        <div class="export-section-title">LISTA DE MATERIALES · BOM</div>
+        <div class="bom-preview" id="bomPreview"></div>
+        <div class="export-options"><button class="export-option" data-action="export-bom-pdf"><span class="file-icon pdf">PDF</span><span><strong>Lista de materiales</strong><small>Cuadro BOM con cantidades y especificaciones</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-bom-dxf"><span class="file-icon dxf">DXF</span><span><strong>BOM anotada</strong><small>Tabla técnica como entidades TEXT</small></span><span class="arrow">↓</span></button></div>
+        <div class="export-foot"><span class="green-check">✓</span> Incluye referencia EN 15620 · sistema europeo · tolerancia ±3 mm</div>
+      </div>
+    </div>
     <div class="toast" id="toast"></div>
   </div>
 `;
@@ -191,6 +203,40 @@ function updateToolButtons() { document.querySelectorAll('.rail-btn[data-tool]')
 function applyProps() { const c = selected(); if (!c) return; c.code = document.querySelector('#prop-code').value || c.code; c.label = document.querySelector('#prop-label').value || c.label; c.levels = Math.max(1, Number(document.querySelector('#prop-levels').value) || 3); c.load = `${document.querySelector('#prop-load').value || '0'} kg`; selectComponent(c.id); showToast('Propiedades aplicadas'); }
 function updateView(view) { state.view = view; document.querySelectorAll('.view-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view)); document.querySelector('.zone-labels text').textContent = view === 'Planta' ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL' : `${view.toUpperCase()} · ALINEACIÓN R-01`; showToast(`Vista ${view.toLowerCase()} activa`); }
 
+function bomRows() {
+  const groups = new Map();
+  state.components.forEach(c => {
+    const key = c.type === 'rack' ? 'rack' : c.type === 'dock' ? 'dock' : 'guard';
+    const defaults = {
+      rack: { code: 'APR-RACK', description: 'Módulo de estantería regulable para paleta', unit: 'ud', spec: 'L 2.700 / D 1.100 / 3 niveles' },
+      dock: { code: 'MUELLE-01', description: 'Muelle / punto de carga y descarga', unit: 'ud', spec: 'Zona operativa señalizada' },
+      guard: { code: 'PROT-01', description: 'Protección de puntal y esquina', unit: 'ud', spec: 'Acero pintado · anclaje a losa' },
+    }[key];
+    const current = groups.get(key) || { ...defaults, quantity: 0, refs: [] };
+    current.quantity += 1; current.refs.push(c.code); groups.set(key, current);
+  });
+  return [...groups.values()];
+}
+function escapeDxf(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/[éèê]/g, 'e').replace(/[áàâ]/g, 'a').replace(/[íìî]/g, 'i').replace(/[óòô]/g, 'o').replace(/[úùû]/g, 'u').replace(/ñ/g, 'n'); }
+function dxfText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',String(x),'20',String(y),'40',String(height),'1',escapeDxf(text)); }
+function dxfLine(parts, layer, x1, y1, x2, y2) { parts.push('0','LINE','8',layer,'10',String(x1),'20',String(y1),'11',String(x2),'21',String(y2)); }
+function dxfRect(parts, layer, x, y, w, h) { dxfLine(parts,layer,x,y,x+w,y); dxfLine(parts,layer,x+w,y,x+w,y+h); dxfLine(parts,layer,x+w,y+h,x,y+h); dxfLine(parts,layer,x,y+h,x,y); }
+function buildPlanDxf() {
+  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
+  dxfRect(parts,'NAVE',70,72,1060,500); dxfText(parts,92,590,'RACKDRAFT · CENTRO LOGISTICO NORTE · PLANTA · E 1:100',3);
+  state.components.forEach(c => { const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'dock' ? 'CIRCULACION' : 'SEGURIDAD'; dxfRect(parts,layer,c.x,c.y,c.w,c.h); dxfText(parts,c.x+8,c.y+c.h+10,`${c.code} ${c.label}`,2.5); if(c.type==='rack'){ for(let i=1;i<3;i++) dxfLine(parts,layer,c.x+(c.w/3)*i,c.y,c.x+(c.w/3)*i,c.y+c.h); dxfLine(parts,layer,c.x,c.y+c.h/3,c.x+c.w,c.y+c.h/3); dxfLine(parts,layer,c.x,c.y+(c.h/3)*2,c.x+c.w,c.y+(c.h/3)*2); } });
+  dxfText(parts,370,510,'L = 2.700 mm',2.5); dxfText(parts,600,315,'g = 3.200 mm',2.5); dxfText(parts,985,230,'D = 1.100 mm',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
+}
+function buildBomDxf() {
+  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES']; dxfText(parts,20,280,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5); dxfText(parts,20,270,'CENTRO LOGISTICO NORTE · FASE 02',2.8); dxfText(parts,20,260,'CODIGO',2.5); dxfText(parts,70,260,'DESCRIPCION',2.5); dxfText(parts,155,260,'CANT.',2.5); dxfText(parts,185,260,'ESPECIFICACION',2.5); bomRows().forEach((row,i)=>{const y=248-i*12; dxfText(parts,20,y,row.code,2.5); dxfText(parts,70,y,row.description,2.5); dxfText(parts,155,y,String(row.quantity),2.5); dxfText(parts,185,y,row.spec,2.5);}); dxfText(parts,20,205,'REFERENCIAS: EN 15620 · EN 15629 · EN 15635',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
+}
+function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Escala 1:100 · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
+function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); openPrintDocument('RackDraft · Plano técnico', `<h1>Plano técnico · Centro logístico Norte</h1><p><b>Planta de almacenaje · Fase 02</b><br><small>Escala 1:100 · Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
+function bomPdf() { const rows = bomRows().map(row => `<tr><td>${row.code}</td><td>${row.description}</td><td>${row.quantity}</td><td>${row.unit}</td><td>${row.spec}</td><td>${row.refs.join(', ')}</td></tr>`).join(''); openPrintDocument('RackDraft · BOM', `<h1>Lista de materiales · BOM</h1><p><b>Centro logístico Norte · Fase 02</b></p><table><thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Ud.</th><th>Especificación</th><th>Referencias</th></tr></thead><tbody>${rows}</tbody></table>`); }
+function refreshExportModal() { const rows = bomRows(); document.querySelector('#export-component-count').textContent = state.components.length; document.querySelector('#export-bom-count').textContent = rows.length; document.querySelector('#bomPreview').innerHTML = rows.map(row => `<div class="bom-row"><span class="mono">${row.code}</span><span>${row.description}</span><strong>${row.quantity} ${row.unit}</strong></div>`).join(''); }
+function openExportModal() { refreshExportModal(); document.querySelector('#exportModal').classList.remove('hidden'); }
+
 document.addEventListener('click', e => {
   const actionEl = e.target.closest('[data-action]'); const toolEl = e.target.closest('[data-tool]'); const viewEl = e.target.closest('[data-view]');
   if (toolEl) { state.activeTool = toolEl.dataset.tool; updateToolButtons(); if (['rack','aisle','annotation'].includes(state.activeTool)) addComponent(state.activeTool); else showToast('Herramienta de selección activa'); return; }
@@ -205,6 +251,12 @@ document.addEventListener('click', e => {
   if (action === 'apply') applyProps();
   if (action === 'delete') { const index = state.components.findIndex(c => c.id === state.selectedId); if (index >= 0) { const removed = state.components.splice(index,1)[0]; state.selectedId = state.components[0]?.id; renderComponents(); if (state.selectedId) selectComponent(state.selectedId); showToast(`${removed.code} eliminado`); } }
   if (action === 'save') { localStorage.setItem('rackdraft-project', JSON.stringify(state.components)); showToast('Proyecto guardado localmente'); }
+  if (action === 'export') openExportModal();
+  if (action === 'close-export') document.querySelector('#exportModal').classList.add('hidden');
+  if (action === 'export-plan-pdf') { document.querySelector('#exportModal').classList.add('hidden'); planPdf(); }
+  if (action === 'export-plan-dxf') { downloadFile('rackdraft-plano.dxf', buildPlanDxf(), 'application/dxf'); showToast('Plano DXF descargado'); }
+  if (action === 'export-bom-pdf') { document.querySelector('#exportModal').classList.add('hidden'); bomPdf(); }
+  if (action === 'export-bom-dxf') { downloadFile('rackdraft-bom.dxf', buildBomDxf(), 'application/dxf'); showToast('BOM DXF descargada'); }
   if (action === 'print') { showToast('Preparando documentación imprimible…'); setTimeout(() => window.print(), 400); }
   if (action === 'legend') { showToast('Leyenda: 4 racks · 1 muelle · 1 protección'); }
   if (action === 'help') { showToast('Atajos: V selección · D cota · N nota · ⌘S guardar'); }
