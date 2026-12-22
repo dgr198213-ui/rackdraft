@@ -172,13 +172,14 @@ function selectComponent(id) {
 }
 function startDrag(e) {
   if (state.activeTool !== 'select') return;
-  const c = state.components.find(item => item.id === e.currentTarget.dataset.id);
+  const target = e.currentTarget;
+  const c = state.components.find(item => item.id === target.dataset.id);
   if (!c) return;
-  selectComponent(c.id);
   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
   const matrix = svg.getScreenCTM().inverse(); const local = pt.matrixTransform(matrix);
   state.dragging = { id: c.id, dx: local.x - c.x, dy: local.y - c.y };
-  e.currentTarget.setPointerCapture(e.pointerId);
+  target.setPointerCapture(e.pointerId);
+  selectComponent(c.id);
   e.preventDefault();
 }
 svg.addEventListener('pointermove', e => {
@@ -204,18 +205,31 @@ function applyProps() { const c = selected(); if (!c) return; c.code = document.
 function updateView(view) { state.view = view; document.querySelectorAll('.view-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view)); document.querySelector('.zone-labels text').textContent = view === 'Planta' ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL' : `${view.toUpperCase()} · ALINEACIÓN R-01`; showToast(`Vista ${view.toLowerCase()} activa`); }
 
 function bomRows() {
-  const groups = new Map();
-  state.components.forEach(c => {
-    const key = c.type === 'rack' ? 'rack' : c.type === 'dock' ? 'dock' : 'guard';
-    const defaults = {
-      rack: { code: 'APR-RACK', description: 'Módulo de estantería regulable para paleta', unit: 'ud', spec: 'L 2.700 / D 1.100 / 3 niveles' },
-      dock: { code: 'MUELLE-01', description: 'Muelle / punto de carga y descarga', unit: 'ud', spec: 'Zona operativa señalizada' },
-      guard: { code: 'PROT-01', description: 'Protección de puntal y esquina', unit: 'ud', spec: 'Acero pintado · anclaje a losa' },
-    }[key];
-    const current = groups.get(key) || { ...defaults, quantity: 0, refs: [] };
-    current.quantity += 1; current.refs.push(c.code); groups.set(key, current);
+  const racks = state.components.filter(c => c.type === 'rack');
+  const rackCount = racks.length;
+  const levelCount = racks.reduce((sum, c) => sum + (Number(c.levels) || 1), 0);
+  const beamCount = levelCount * 2;
+  const refs = racks.map(c => c.code).join(', ');
+  const rows = [
+    { mark: 1, code: 'APR-01', description: 'Puntal principal de bastidor', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: rackCount * 2, spec: 'Perfil 48,2 × 63,2 × 1,8 mm', finish: 'Galvanizado / azul RAL 5019', refs },
+    { mark: 2, code: 'APR-02', description: 'Diagonal de celosía', material: 'Acero S220 GD', unit: 'bastidor', quantity: rackCount, quantityLabel: 'Según altura', spec: 'Perfil C formado en frío', finish: 'Pregalvanizado', refs },
+    { mark: 3, code: 'APR-03', description: 'Larguero de módulo de carga', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: beamCount, spec: 'Perfil cajón 72 × 25 × 2,0 mm', finish: 'Epoxi naranja RAL 2004', refs },
+    { mark: 4, code: 'APR-04', description: 'Conector / garra', material: 'Acero laminado en frío DC01', unit: 'ud', quantity: beamCount * 2, spec: 'Estampado con ganchos troquelados', finish: 'Soldado al larguero', refs },
+    { mark: 5, code: 'APR-05', description: 'Clavija de seguridad CES', material: 'Acero cincado de alta resistencia', unit: 'ud', quantity: beamCount * 2, spec: 'Diámetro adaptado a perforación', finish: 'Cincado brillante', refs },
+    { mark: 6, code: 'APR-06', description: 'Placa base de nivelación', material: 'Acero S235 JR', unit: 'ud', quantity: rackCount * 2, spec: '150 × 120 × 6 mm', finish: 'Galvanizado en caliente', refs },
+    { mark: 7, code: 'APR-07', description: 'Anclaje estructural a losa', material: 'Acero de expansión M12 / M16', unit: 'ud', quantity: rackCount * 4, spec: 'Longitud según cálculo de losa', finish: 'Cincado', refs },
+  ];
+  const extras = state.components.filter(c => c.type !== 'rack');
+  const extraGroups = new Map();
+  extras.forEach(c => {
+    const key = c.type;
+    const defaults = c.type === 'dock'
+      ? { mark: 8, code: 'LOG-01', description: 'Muelle / punto de carga y descarga', material: 'Acero estructural', unit: 'ud', spec: 'Zona operativa señalizada', finish: 'Pintura de seguridad' }
+      : { mark: 9, code: 'SEG-01', description: 'Protección de puntal y esquina', material: 'Acero S235 JR', unit: 'ud', spec: 'Anclaje a losa · absorción de impacto', finish: 'Amarillo seguridad' };
+    const current = extraGroups.get(key) || { ...defaults, quantity: 0, refs: [] };
+    current.quantity += 1; current.refs.push(c.code); extraGroups.set(key, current);
   });
-  return [...groups.values()];
+  return [...rows, ...extraGroups.values()];
 }
 function escapeDxf(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/[éèê]/g, 'e').replace(/[áàâ]/g, 'a').replace(/[íìî]/g, 'i').replace(/[óòô]/g, 'o').replace(/[úùû]/g, 'u').replace(/ñ/g, 'n'); }
 function dxfText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',String(x),'20',String(y),'40',String(height),'1',escapeDxf(text)); }
@@ -227,14 +241,15 @@ function buildPlanDxf() {
   state.components.forEach(c => { const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'dock' ? 'CIRCULACION' : 'SEGURIDAD'; dxfRect(parts,layer,c.x,c.y,c.w,c.h); dxfText(parts,c.x+8,c.y+c.h+10,`${c.code} ${c.label}`,2.5); if(c.type==='rack'){ for(let i=1;i<3;i++) dxfLine(parts,layer,c.x+(c.w/3)*i,c.y,c.x+(c.w/3)*i,c.y+c.h); dxfLine(parts,layer,c.x,c.y+c.h/3,c.x+c.w,c.y+c.h/3); dxfLine(parts,layer,c.x,c.y+(c.h/3)*2,c.x+c.w,c.y+(c.h/3)*2); } });
   dxfText(parts,370,510,'L = 2.700 mm',2.5); dxfText(parts,600,315,'g = 3.200 mm',2.5); dxfText(parts,985,230,'D = 1.100 mm',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
 }
+function displayQuantity(row) { return row.quantityLabel || String(row.quantity); }
 function buildBomDxf() {
-  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES']; dxfText(parts,20,280,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5); dxfText(parts,20,270,'CENTRO LOGISTICO NORTE · FASE 02',2.8); dxfText(parts,20,260,'CODIGO',2.5); dxfText(parts,70,260,'DESCRIPCION',2.5); dxfText(parts,155,260,'CANT.',2.5); dxfText(parts,185,260,'ESPECIFICACION',2.5); bomRows().forEach((row,i)=>{const y=248-i*12; dxfText(parts,20,y,row.code,2.5); dxfText(parts,70,y,row.description,2.5); dxfText(parts,155,y,String(row.quantity),2.5); dxfText(parts,185,y,row.spec,2.5);}); dxfText(parts,20,205,'REFERENCIAS: EN 15620 · EN 15629 · EN 15635',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
+  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES']; dxfText(parts,20,300,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5); dxfText(parts,20,290,'CENTRO LOGISTICO NORTE · FASE 02',2.8); dxfText(parts,20,280,'MARCA / CODIGO',2.5); dxfText(parts,70,280,'DENOMINACION',2.5); dxfText(parts,155,280,'CANT.',2.5); dxfText(parts,185,280,'MATERIAL / PERFIL',2.5); bomRows().forEach((row,i)=>{const y=268-i*12; dxfText(parts,20,y,`${row.mark} / ${row.code}`,2.5); dxfText(parts,70,y,row.description,2.5); dxfText(parts,155,y,displayQuantity(row),2.5); dxfText(parts,185,y,`${row.material} · ${row.spec}`,2.5);}); dxfText(parts,20,150,'ACABADO Y REFERENCIAS EN 15620 · EN 15629 · EN 15635',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
 }
 function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Escala 1:100 · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
 function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); openPrintDocument('RackDraft · Plano técnico', `<h1>Plano técnico · Centro logístico Norte</h1><p><b>Planta de almacenaje · Fase 02</b><br><small>Escala 1:100 · Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
-function bomPdf() { const rows = bomRows().map(row => `<tr><td>${row.code}</td><td>${row.description}</td><td>${row.quantity}</td><td>${row.unit}</td><td>${row.spec}</td><td>${row.refs.join(', ')}</td></tr>`).join(''); openPrintDocument('RackDraft · BOM', `<h1>Lista de materiales · BOM</h1><p><b>Centro logístico Norte · Fase 02</b></p><table><thead><tr><th>Código</th><th>Descripción</th><th>Cant.</th><th>Ud.</th><th>Especificación</th><th>Referencias</th></tr></thead><tbody>${rows}</tbody></table>`); }
-function refreshExportModal() { const rows = bomRows(); document.querySelector('#export-component-count').textContent = state.components.length; document.querySelector('#export-bom-count').textContent = rows.length; document.querySelector('#bomPreview').innerHTML = rows.map(row => `<div class="bom-row"><span class="mono">${row.code}</span><span>${row.description}</span><strong>${row.quantity} ${row.unit}</strong></div>`).join(''); }
+function bomPdf() { const rows = bomRows().map(row => `<tr><td>${row.mark}</td><td>${row.code}</td><td>${row.description}</td><td>${row.material}</td><td>${displayQuantity(row)}</td><td>${row.unit}</td><td>${row.spec}</td><td>${row.finish}</td></tr>`).join(''); openPrintDocument('RackDraft · BOM', `<h1>Lista de materiales · BOM</h1><p><b>Centro logístico Norte · Fase 02</b><br><small>Despiece normalizado · orden ascendente de marca</small></p><table><thead><tr><th>Marca</th><th>Código</th><th>Denominación</th><th>Material / calidad</th><th>Cant.</th><th>Ud.</th><th>Dimensión / perfil</th><th>Acabado</th></tr></thead><tbody>${rows}</tbody></table>`); }
+function refreshExportModal() { const rows = bomRows(); document.querySelector('#export-component-count').textContent = state.components.length; document.querySelector('#export-bom-count').textContent = rows.length; document.querySelector('#bomPreview').innerHTML = rows.map(row => `<div class="bom-row"><span class="mono">${row.code}</span><span>${row.description}</span><strong>${displayQuantity(row)} ${row.unit}</strong></div>`).join(''); }
 function openExportModal() { refreshExportModal(); document.querySelector('#exportModal').classList.remove('hidden'); }
 
 document.addEventListener('click', e => {
