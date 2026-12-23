@@ -159,6 +159,7 @@ rackdraft/
 │   └── style.css               # Estilos de la aplicación
 ├── architecture.md             # Decisiones de arquitectura y dirección visual
 ├── requirements.md             # Requisitos funcionales y criterios del manual
+├── .github/workflows/ci-cd.yml # Validación y despliegue automático
 ├── package.json                # Scripts y dependencias
 ├── package-lock.json / pnpm-lock.yaml
 └── README.md                   # Esta documentación
@@ -173,6 +174,29 @@ La aplicación utiliza Vite como servidor y empaquetador. La interfaz está impl
 | `pnpm dev` | Inicia Vite en modo desarrollo en el puerto 3000. |
 | `pnpm run build` | Genera la compilación de producción en `dist/`. |
 | `pnpm run preview` | Sirve localmente la compilación de producción. |
+| `pnpm test` | Comprueba la sintaxis de `src/main.js`. |
+
+## Integración y despliegue continuo
+
+El repositorio incluye [GitHub Actions](https://github.com/dgr198213-ui/rackdraft/actions) en `.github/workflows/ci-cd.yml`.
+
+En cada `push` y pull request contra `main`, el flujo:
+
+1. Instala Node.js 20 y pnpm 9.
+2. Instala las dependencias con `pnpm install --frozen-lockfile`.
+3. Comprueba la sintaxis JavaScript con `pnpm test`.
+4. Ejecuta `git diff --check`.
+5. Genera la compilación de producción con `pnpm run build`.
+
+Cuando el cambio llega a `main`, el mismo artefacto validado se publica automáticamente en **GitHub Pages** mediante `actions/deploy-pages`. La configuración de Vite usa `/rackdraft/` como base únicamente en GitHub Actions, por lo que la aplicación funciona tanto en desarrollo local como en la URL del repositorio.
+
+Para activar el despliegue la primera vez, entra en **Settings → Pages** del repositorio y selecciona **GitHub Actions** como fuente de compilación. Después de una ejecución correcta, la dirección será normalmente:
+
+```text
+https://dgr198213-ui.github.io/rackdraft/
+```
+
+Los pull requests solo ejecutan la validación; no publican cambios. El despliegue queda restringido a la rama `main`.
 
 ## Validación del proyecto
 
