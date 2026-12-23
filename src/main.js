@@ -27,6 +27,7 @@ const state = {
     { id: 'guard', type: 'guard', code: 'P-01', x: 1002, y: 350, w: 98, h: 70, levels: 1, load: 'Protección', color: '#e0b24d', layer: 'seguridad', label: 'Protección de esquina' },
   ],
   dragging: null,
+  engineering: { systemId: 'convencional', category: 'todos', view: 'triple', params: { L: 2700, H: 7500, P: 1100, N: 4, M: 4, Q: 1000, unit: 'europalet', equip: 'retractil', layout: 'doble' }, layers: { steel: true, dims: true, loads: true, equip: true, safety: true, grid: true } },
 };
 
 const app = document.querySelector('#app');
@@ -49,7 +50,7 @@ app.innerHTML = `
         <button class="rail-btn" data-tool="dimension" title="Cota"><span class="rail-icon dimension-icon">↔</span><span>Cota</span><kbd>D</kbd></button>
         <button class="rail-btn" data-tool="annotation" title="Anotación"><span class="rail-icon">T</span><span>Nota</span><kbd>N</kbd></button>
         <div class="rail-separator"></div>
-        <button class="rail-btn" data-action="layers" title="Capas"><span class="rail-icon">◫</span><span>Capas</span></button>
+        <button class="rail-btn" data-action="engineering" title="Ingeniería"><span class="rail-icon">⌬</span><span>Ingeniería</span></button><button class="rail-btn" data-action="layers" title="Capas"><span class="rail-icon">◫</span><span>Capas</span></button>
         <button class="rail-btn" data-action="legend" title="Leyenda"><span class="rail-icon">☷</span><span>Leyenda</span></button>
         <div class="rail-spacer"></div>
         <button class="rail-btn compact" data-action="help" title="Ayuda"><span class="rail-icon">?</span><span>Ayuda</span></button>
@@ -115,6 +116,20 @@ app.innerHTML = `
         <div class="export-foot"><span class="green-check">✓</span> Incluye referencia EN 15620 · sistema europeo · tolerancia ±3 mm</div>
       </div>
     </div>
+    <div class="engineering-modal hidden" id="engineeringModal" role="dialog" aria-modal="true" aria-labelledby="engineeringTitle">
+      <div class="engineering-card">
+        <div class="engineering-head"><div><span class="eyebrow amber">ANÁLISIS DE INGENIERÍA</span><h2 id="engineeringTitle">Sistemas de almacenaje y racks</h2><p>Explora tipologías, escenarios y criterios de dimensionado antes de llevarlos al plano.</p></div><button class="close-inspector" data-action="close-engineering">×</button></div>
+        <div class="engineering-body">
+          <div class="catalog-toolbar"><div class="catalog-filters"><button class="catalog-filter active" data-eng-category="todos">Todos <span>9</span></button><button class="catalog-filter" data-eng-category="paletizacion">Paletización</button><button class="catalog-filter" data-eng-category="automatizado">Automatizados</button><button class="catalog-filter" data-eng-category="picking">Picking</button></div><span class="mono muted" id="eng-system-code">ALM-01 · FIFO / Selectivo</span></div>
+          <div class="system-catalog" id="systemCatalog"></div>
+          <div class="engineering-workbench">
+            <section class="engineering-controls"><div class="eng-section-head"><span class="eyebrow">ESCENARIOS TIPO</span><span class="mono muted" id="eng-system-summary"></span></div><div class="preset-grid" id="presetGrid"></div><div class="eng-section-head"><span class="eyebrow">GEOMETRÍA Y CARGA</span><span class="mono muted">mm / kg</span></div><div class="eng-fields"><label>Longitud L<input type="number" data-eng-param="L" min="900" step="50"><em>mm</em></label><label>Altura H<input type="number" data-eng-param="H" min="1800" step="100"><em>mm</em></label><label>Profundidad P<input type="number" data-eng-param="P" min="400" step="50"><em>mm</em></label><label>Niveles N<input type="number" data-eng-param="N" min="2" step="1"><em>uds</em></label><label>Módulos M<input type="number" data-eng-param="M" min="1" step="1"><em>uds</em></label><label>Carga Q<input type="number" data-eng-param="Q" min="20" step="10"><em>kg</em></label></div><label class="eng-select-label">Unidad de carga<select data-eng-param="unit"><option value="europalet">Europalet EPAL · 800 × 1200</option><option value="industrial">Palet industrial · 1000 × 1200</option><option value="caja_euro">Caja Eurobox · 600 × 400</option><option value="carga_larga">Perfil / haz largo</option></select></label><label class="eng-select-label">Equipo y gálibo<select data-eng-param="equip"><option value="contrapesada">Contrapesada · Ast 3450</option><option value="retractil">Retráctil · Ast 2850</option><option value="trilateral">Trilateral VNA · Ast 1750</option><option value="transelevador">Transelevador AS/RS · Ast 1550</option><option value="manual">Operario / carro · Ast 1200</option></select></label><label class="eng-select-label">Disposición<select data-eng-param="layout"><option value="doble">Doble / bloque enfrentado</option><option value="simple">Simple / adosada a muro</option></select></label></section>
+            <section class="engineering-results"><div class="eng-kpis"><div><span>CAPACIDAD</span><strong id="eng-capacity">—</strong><small>unidades de carga</small></div><div><span>LINEAL</span><strong id="eng-linear">—</strong><small id="eng-linear-sub">m · pasillo —</small></div><div><span>DENSIDAD</span><strong id="eng-density">—</strong><small>aprovechamiento útil</small></div><div><span>CARGA</span><strong id="eng-load">—</strong><small>kg por módulo</small></div></div><div class="eng-result-head"><div><span class="eyebrow">CONTROL NORMATIVO</span><strong id="eng-compliance">—</strong></div><span class="mono muted">EN 15620 · EN 15512</span></div><div class="norm-list" id="engNormList"></div><div class="layer-toggles"><span class="eyebrow">CAPAS DE LA LÁMINA</span><div><label><input type="checkbox" data-eng-layer="steel" checked> Estructura</label><label><input type="checkbox" data-eng-layer="dims" checked> Cotas</label><label><input type="checkbox" data-eng-layer="loads" checked> Cargas</label><label><input type="checkbox" data-eng-layer="equip" checked> Gálibo</label><label><input type="checkbox" data-eng-layer="safety" checked> Seguridad</label></div></div></section>
+          </div>
+        </div>
+        <div class="engineering-foot"><span><span class="green-check">✓</span> Parámetros de referencia, no sustituyen el cálculo estructural firmado.</span><button class="apply-engineering" data-action="apply-engineering">Aplicar al plano <span>↗</span></button></div>
+      </div>
+    </div>
     <div class="toast" id="toast"></div>
   </div>
 `;
@@ -122,6 +137,20 @@ app.innerHTML = `
 const svg = document.querySelector('#drawingCanvas');
 const componentsLayer = document.querySelector('#components-layer');
 const toast = document.querySelector('#toast');
+
+const engineeringCatalog = [
+  { id:'convencional', code:'ALM-01', category:'paletizacion', name:'Paletización convencional', flow:'FIFO / Selectivo', meta:'Palets · acceso directo', summary:'Bastidores y largueros para acceso individual a cada paleta.', defaults:{L:2700,H:7500,P:1100,N:4,M:4,Q:1000,unit:'europalet',equip:'retractil',layout:'doble'}, presets:[['Nave logística 7,5 m',{L:2700,H:7500,P:1100,N:4,M:4,Q:1000,unit:'europalet',equip:'retractil',layout:'doble'}],['Pasillo estrecho VNA 11 m',{L:2700,H:11000,P:1100,N:6,M:5,Q:1000,unit:'europalet',equip:'trilateral',layout:'doble'}]], density:48, selectivity:100, minX:75, minY:100},
+  { id:'compacta', code:'ALM-02', category:'paletizacion', name:'Compacta Drive-In', flow:'LIFO / FIFO', meta:'Palets masivos', summary:'Bloque compacto sin pasillos internos, con calles de carga profundas.', defaults:{L:1350,H:7200,P:4800,N:4,M:4,Q:1000,unit:'europalet',equip:'contrapesada',layout:'simple'}, presets:[['Cámara frigorífica 4 fondo',{L:1350,H:7200,P:4800,N:4,M:4,Q:1000,unit:'europalet',equip:'contrapesada',layout:'simple'}],['Bloque masivo 6 fondo',{L:1350,H:8800,P:7200,N:5,M:5,Q:1100,unit:'industrial',equip:'retractil',layout:'simple'}]], density:82, selectivity:24, minX:75, minY:100},
+  { id:'pushback', code:'ALM-03', category:'paletizacion', name:'Push-Back', flow:'LIFO dinámico', meta:'Palets en carros', summary:'Canales inclinados con carros telescópicos para alta densidad frontal.', defaults:{L:1350,H:7000,P:4800,N:4,M:4,Q:1000,unit:'europalet',equip:'retractil',layout:'doble'}, presets:[['4 palets fondo',{L:1350,H:7000,P:4800,N:4,M:4,Q:1000,unit:'europalet',equip:'retractil',layout:'doble'}],['5 palets fondo pesado',{L:1400,H:8400,P:6000,N:4,M:4,Q:1200,unit:'industrial',equip:'contrapesada',layout:'simple'}]], density:76, selectivity:42, minX:75, minY:120},
+  { id:'dinamica', code:'ALM-04', category:'paletizacion', name:'Dinámica por gravedad', flow:'FIFO estricto', meta:'Palets sobre rodillos', summary:'Camas de rodillos con pendiente y frenos para rotación estricta.', defaults:{L:2700,H:6800,P:6200,N:4,M:3,Q:1000,unit:'europalet',equip:'retractil',layout:'simple'}, presets:[['Alimentación 5 fondo',{L:2700,H:6800,P:6200,N:4,M:3,Q:1000,unit:'europalet',equip:'retractil',layout:'simple'}],['Pulmón expedición',{L:2700,H:7400,P:9800,N:4,M:4,Q:900,unit:'europalet',equip:'contrapesada',layout:'simple'}]], density:72, selectivity:45, minX:75, minY:125},
+  { id:'shuttle', code:'ALM-05', category:'automatizado', name:'Pallet Shuttle', flow:'FIFO / LIFO', meta:'Carro satélite', summary:'Estructura compacta servida por carro motorizado sobre raíles.', defaults:{L:1400,H:9200,P:9600,N:5,M:4,Q:1200,unit:'europalet',equip:'retractil',layout:'simple'}, presets:[['Calle 8 palets',{L:1400,H:9200,P:9600,N:5,M:4,Q:1200,unit:'europalet',equip:'retractil',layout:'simple'}],['Túnel 12 palets',{L:1400,H:10800,P:14400,N:6,M:4,Q:1000,unit:'europalet',equip:'retractil',layout:'simple'}]], density:88, selectivity:30, minX:75, minY:100},
+  { id:'autoportante', code:'ALM-06', category:'automatizado', name:'Autoportante AS/RS', flow:'Automático', meta:'Gran altura', summary:'Estantería que soporta cubierta y cerramientos, operada por transelevador.', defaults:{L:2700,H:22000,P:1100,N:11,M:6,Q:1000,unit:'europalet',equip:'transelevador',layout:'doble'}, presets:[['Silo 22 m',{L:2700,H:22000,P:1100,N:11,M:6,Q:1000,unit:'europalet',equip:'transelevador',layout:'doble'}],['Gran silo 28 m',{L:2700,H:28000,P:1100,N:14,M:8,Q:1200,unit:'industrial',equip:'transelevador',layout:'doble'}]], density:74, selectivity:92, minX:100, minY:125},
+  { id:'cantilever', code:'ALM-07', category:'automatizado', name:'Cantilever', flow:'Acceso frontal', meta:'Perfiles y cargas largas', summary:'Columnas con brazos en voladizo para tubos, madera y cargas largas.', defaults:{L:1500,H:5200,P:1200,N:4,M:4,Q:800,unit:'carga_larga',equip:'contrapesada',layout:'doble'}, presets:[['Perfiles acero 6 m',{L:1500,H:5200,P:1200,N:4,M:4,Q:800,unit:'carga_larga',equip:'contrapesada',layout:'doble'}],['Tableros madera',{L:1250,H:4400,P:1400,N:4,M:4,Q:650,unit:'carga_larga',equip:'retractil',layout:'simple'}]], density:54, selectivity:95, minX:100, minY:120},
+  { id:'media', code:'ALM-08', category:'picking', name:'Media carga', flow:'Picking manual', meta:'Cajas y entreplanta', summary:'Estantería modular para recambios, archivo, ferretería y entreplantas.', defaults:{L:2000,H:3000,P:800,N:4,M:4,Q:120,unit:'caja_euro',equip:'manual',layout:'doble'}, presets:[['Módulo manual 3 m',{L:2000,H:3000,P:800,N:4,M:4,Q:120,unit:'caja_euro',equip:'manual',layout:'doble'}],['Pasillo elevado',{L:2200,H:5400,P:900,N:7,M:4,Q:110,unit:'caja_euro',equip:'manual',layout:'doble'}]], density:58, selectivity:100, minX:50, minY:75},
+  { id:'ligera', code:'ALM-09', category:'picking', name:'Carga ligera / Picking', flow:'FIFO intensivo', meta:'Cajas pequeñas', summary:'Anaqueles o roldanas inclinadas para preparación de pedidos.', defaults:{L:1200,H:2200,P:600,N:5,M:5,Q:35,unit:'caja_euro',equip:'manual',layout:'doble'}, presets:[['Anaquel estándar',{L:1200,H:2200,P:600,N:5,M:5,Q:35,unit:'caja_euro',equip:'manual',layout:'doble'}],['Picking dinámico',{L:1500,H:2400,P:1600,N:4,M:4,Q:40,unit:'caja_euro',equip:'manual',layout:'simple'}]], density:62, selectivity:100, minX:40, minY:60},
+];
+const engUnits = { europalet:{w:800,d:1200,h:1450}, industrial:{w:1000,d:1200,h:1500}, caja_euro:{w:600,d:400,h:320}, carga_larga:{w:320,d:320,h:280} };
+const engEquip = { contrapesada:{name:'Contrapesada',ast:3450,maxH:9500}, retractil:{name:'Retráctil',ast:2850,maxH:13000}, trilateral:{name:'Trilateral VNA',ast:1750,maxH:16000}, transelevador:{name:'Transelevador AS/RS',ast:1550,maxH:35000}, manual:{name:'Operario / carro',ast:1200,maxH:3200} };
 
 function showToast(message) {
   toast.textContent = message;
@@ -204,6 +233,38 @@ function updateToolButtons() { document.querySelectorAll('.rail-btn[data-tool]')
 function applyProps() { const c = selected(); if (!c) return; c.code = document.querySelector('#prop-code').value || c.code; c.label = document.querySelector('#prop-label').value || c.label; c.levels = Math.max(1, Number(document.querySelector('#prop-levels').value) || 3); c.load = `${document.querySelector('#prop-load').value || '0'} kg`; selectComponent(c.id); showToast('Propiedades aplicadas'); }
 function updateView(view) { state.view = view; document.querySelectorAll('.view-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view)); document.querySelector('.zone-labels text').textContent = view === 'Planta' ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL' : `${view.toUpperCase()} · ALINEACIÓN R-01`; showToast(`Vista ${view.toLowerCase()} activa`); }
 
+
+function currentEngineeringSystem() { return engineeringCatalog.find(s => s.id === state.engineering.systemId) || engineeringCatalog[0]; }
+function calculateEngineering() {
+  const sys = currentEngineeringSystem(), p = state.engineering.params, unit = engUnits[p.unit] || engUnits.europalet, equip = engEquip[p.equip] || engEquip.retractil;
+  const deep = ['compacta','pushback','dinamica','shuttle'].includes(sys.id), doubleRow = p.layout === 'doble' && !deep;
+  const across = deep ? 1 : Math.max(1, Math.floor((p.L - 80) / (unit.w + 80)));
+  const deepUnits = deep ? Math.max(2, Math.floor(p.P / (unit.d + 40))) : 1;
+  const multiplier = doubleRow ? 2 : 1, capacity = across * deepUnits * p.N * p.M * multiplier;
+  const linear = (p.M * p.L + (p.M + 1) * 90) / 1000;
+  const aisle = equip.ast + (p.unit === 'carga_larga' ? 400 : 0);
+  const footprint = linear * ((doubleRow ? p.P * 2 + 250 : p.P) / 1000), totalArea = linear * (((doubleRow ? p.P * 2 + 250 : p.P) + aisle) / 1000);
+  const density = Math.min(94, (footprint / Math.max(totalArea, 1)) * 100), levelPitch = Math.floor((p.H - 150) / p.N), vertical = levelPitch - 120 - unit.h, heightOk = p.H <= equip.maxH;
+  const lateral = Math.round((p.L - across * unit.w) / (across + 1)), slenderness = p.H / Math.max(1, (doubleRow ? p.P * 2 + 250 : p.P));
+  const checks = [{title:'Holgura lateral X', value:`${lateral} mm`, limit:`Mín. ${sys.minX} mm`, ok:lateral >= sys.minX, note:lateral >= sys.minX?'Separación correcta entre unidad de carga y puntal.':'Aumenta L o reduce el ancho de la unidad.'},{title:'Holgura vertical Y3', value:`${vertical} mm`, limit:`Mín. ${sys.minY} mm`, ok:vertical >= sys.minY, note:vertical >= sys.minY?'Paso libre suficiente entre niveles.':'Aumenta H o reduce N niveles.'},{title:'Equipo y altura', value:`H ${(p.H/1000).toFixed(1)} m · Ast ${aisle}`, limit:`Máx. ${equip.maxH/1000} m`, ok:heightOk, note:heightOk?`${equip.name} cubre altura y gálibo.`:`La altura supera el alcance del equipo.`},{title:'Esbeltez H/P', value:`${slenderness.toFixed(1)} : 1`, limit:'Ref. ≤ 6,5 : 1', ok:slenderness <= 6.5, note:slenderness <= 6.5?'Estabilidad transversal dentro de referencia.':'Requiere arriostramiento o distanciadores.'}];
+  return {sys, p, capacity, linear, aisle, density, load: across * deepUnits * p.Q * p.N, checks};
+}
+function renderEngineeringPanel() {
+  const sys=currentEngineeringSystem(), m=calculateEngineering(), category=state.engineering.category;
+  document.querySelectorAll('.catalog-filter').forEach(b=>b.classList.toggle('active',b.dataset.engCategory===category));
+  document.querySelector('#systemCatalog').innerHTML=engineeringCatalog.filter(s=>category==='todos'||s.category===category).map(s=>`<button class="system-tile ${s.id===sys.id?'selected':''}" data-select-system="${s.id}"><span class="mono">${s.code} · ${s.flow}</span><strong>${s.name}</strong><small>${s.meta}</small></button>`).join('');
+  document.querySelector('#eng-system-code').textContent=`${sys.code} · ${sys.flow}`; document.querySelector('#eng-system-summary').textContent=sys.summary;
+  document.querySelector('#presetGrid').innerHTML=sys.presets.map((pr,i)=>`<button class="preset-card ${i===0?'active':''}" data-eng-preset="${i}"><strong>${pr[0]}</strong><small>Aplicar escenario</small></button>`).join('');
+  document.querySelectorAll('[data-eng-param]').forEach(el=>{ if(el.tagName==='SELECT') el.value=state.engineering.params[el.dataset.engParam]; else el.value=state.engineering.params[el.dataset.engParam]; });
+  document.querySelectorAll('[data-eng-layer]').forEach(el=>el.checked=state.engineering.layers[el.dataset.engLayer]);
+  document.querySelector('#eng-capacity').textContent=m.capacity.toLocaleString('es-ES'); document.querySelector('#eng-linear').textContent=`${m.linear.toFixed(2)} m`; document.querySelector('#eng-linear-sub').textContent=`m · pasillo ${m.aisle.toLocaleString('es-ES')} mm`; document.querySelector('#eng-density').textContent=`${m.density.toFixed(1)}%`; document.querySelector('#eng-load').textContent=`${m.load.toLocaleString('es-ES')} kg`;
+  const worst=m.checks.some(c=>!c.ok); document.querySelector('#eng-compliance').textContent=worst?'REVISAR CONFIGURACIÓN':'CUMPLE REFERENCIAS'; document.querySelector('#eng-compliance').className=worst?'warn-text':'ok-text';
+  document.querySelector('#engNormList').innerHTML=m.checks.map(c=>`<div class="eng-norm ${c.ok?'ok':'warn'}"><div><strong>${c.title}</strong><small>${c.note}</small></div><span>${c.value}<br><em>${c.limit}</em></span></div>`).join('');
+}
+function openEngineering(){renderEngineeringPanel();document.querySelector('#engineeringModal').classList.remove('hidden');}
+function selectEngineeringSystem(id){const sys=engineeringCatalog.find(s=>s.id===id);if(!sys)return;state.engineering.systemId=id;state.engineering.params={...sys.defaults};renderEngineeringPanel();showToast(`${sys.name} cargado en el panel de ingeniería`);}
+function applyEngineeringPreset(index){const sys=currentEngineeringSystem();if(sys.presets[index]){state.engineering.params={...sys.presets[index][1]};renderEngineeringPanel();showToast(`Escenario ${sys.presets[index][0]} aplicado`);}}
+function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){rack.w=Math.max(180,Math.min(420,m.p.L/8));rack.h=Math.max(70,Math.min(150,m.p.N*24));rack.levels=m.p.N;document.querySelector('#prop-levels').value=rack.levels;renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} · E. 1:100`;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
 function bomRows() {
   const racks = state.components.filter(c => c.type === 'rack');
   const rackCount = racks.length;
@@ -256,12 +317,18 @@ document.addEventListener('click', e => {
   const actionEl = e.target.closest('[data-action]'); const toolEl = e.target.closest('[data-tool]'); const viewEl = e.target.closest('[data-view]');
   if (toolEl) { state.activeTool = toolEl.dataset.tool; updateToolButtons(); if (['rack','aisle','annotation'].includes(state.activeTool)) addComponent(state.activeTool); else showToast('Herramienta de selección activa'); return; }
   if (viewEl) { updateView(viewEl.dataset.view); return; }
+  const categoryEl = e.target.closest('[data-eng-category]'); if (categoryEl) { state.engineering.category=categoryEl.dataset.engCategory; renderEngineeringPanel(); return; }
+  const systemEl = e.target.closest('[data-select-system]'); if (systemEl) { selectEngineeringSystem(systemEl.dataset.selectSystem); return; }
+  const presetEl = e.target.closest('[data-eng-preset]'); if (presetEl) { applyEngineeringPreset(Number(presetEl.dataset.engPreset)); return; }
   if (!actionEl) return;
   const action = actionEl.dataset.action;
   if (action === 'grid') { state.grid = !state.grid; document.querySelector('.grid-layer').style.display = state.grid ? 'block' : 'none'; actionEl.classList.toggle('active', state.grid); showToast(state.grid ? 'Rejilla visible' : 'Rejilla oculta'); }
   if (action === 'snap') { state.snap = !state.snap; actionEl.classList.toggle('active', state.snap); showToast(state.snap ? 'Snap de 50 mm activo' : 'Snap desactivado'); }
   if (action === 'zoom-in' || action === 'zoom-out') { state.zoom = Math.max(50, Math.min(150, state.zoom + (action === 'zoom-in' ? 10 : -10))); document.querySelector('.zoom-value').textContent = `${state.zoom}%`; svg.style.transform = `scale(${state.zoom/100})`; showToast(`Zoom ${state.zoom}%`); }
   if (action === 'fit') { state.zoom = 100; svg.style.transform = 'scale(1)'; document.querySelector('.zoom-value').textContent = '100%'; showToast('Plano ajustado a la vista'); }
+  if (action === 'engineering') openEngineering();
+  if (action === 'close-engineering') document.querySelector('#engineeringModal').classList.add('hidden');
+  if (action === 'apply-engineering') applyEngineeringToPlan();
   if (action === 'layers') { document.querySelector('#layersPanel').classList.toggle('hidden'); }
   if (action === 'apply') applyProps();
   if (action === 'delete') { const index = state.components.findIndex(c => c.id === state.selectedId); if (index >= 0) { const removed = state.components.splice(index,1)[0]; state.selectedId = state.components[0]?.id; renderComponents(); if (state.selectedId) selectComponent(state.selectedId); showToast(`${removed.code} eliminado`); } }
@@ -279,6 +346,9 @@ document.addEventListener('click', e => {
 
 document.querySelector('#prop-code').addEventListener('input', e => { const c=selected(); if (c) c.code=e.target.value; renderComponents(); });
 document.querySelector('#prop-label').addEventListener('input', e => { const c=selected(); if (c) c.label=e.target.value; document.querySelector('#selected-name').textContent=e.target.value; renderComponents(); });
+document.addEventListener('input', e => { const key=e.target.dataset.engParam; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:Number(e.target.value); } });
+document.addEventListener('change', e => { const key=e.target.dataset.engParam; const layer=e.target.dataset.engLayer; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:Number(e.target.value); renderEngineeringPanel(); } if(layer){ state.engineering.layers[layer]=e.target.checked; } });
+
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='s') { e.preventDefault(); localStorage.setItem('rackdraft-project', JSON.stringify(state.components)); showToast('Proyecto guardado localmente'); } if (e.key.toLowerCase()==='v') { state.activeTool='select'; updateToolButtons(); } if (e.key.toLowerCase()==='d') { state.activeTool='dimension'; updateToolButtons(); showToast('Herramienta de cota activa'); } if (e.key.toLowerCase()==='n') { state.activeTool='annotation'; updateToolButtons(); addComponent('annotation'); } });
 
 renderComponents(); selectComponent(state.selectedId);

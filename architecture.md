@@ -4,6 +4,7 @@
 - Aplicación web estática con Vite y JavaScript modular en `src/main.js`.
 - El lienzo se representa con SVG para mantener cotas, etiquetas y geometría nítidas a cualquier zoom.
 - El estado del proyecto vive en memoria durante esta primera versión; las interacciones de selección, inserción, propiedades, capas, zoom, rejilla y exportación imprimible son funcionales.
+- El panel de ingeniería añade un catálogo local de 9 tipologías, presets, parámetros métricos y validaciones orientativas; su salida puede aplicarse al componente rack del plano.
 - `public/manus-routes.json` documenta la vista raíz estable.
 
 ## Dirección visual
@@ -16,6 +17,7 @@ Mesa de ingeniería editorial: precisión de CAD ligero con la calma material de
 2. La información crítica tiene jerarquía: medidas, niveles, cargas y estado de revisión se ven antes que los metadatos secundarios.
 3. Cada control deja rastro: selección, snap, capas activas y herramienta actual se indican con señales visuales persistentes.
 4. La densidad es intencional: paneles compactos, pero con aire alrededor de las decisiones importantes.
+5. La exploración de escenarios está separada del plano para no contaminar la lectura del dibujo.
 
 ### Filosofía de color
 Fondo azul-negro de taller para reducir fatiga visual; superficies grafito para separar instrumentos; ámbar de topografía como color propio para cotas, selección y acción; cian reservado a flujo y circulación; blanco cálido para lectura técnica.
