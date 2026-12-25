@@ -1,8 +1,21 @@
-import { unitsAcross, levelLoadKg } from './rules.js';
+import { unitsAcross, levelLoadKg } from './core/rules';
+import { PX_PER_MM, rowLengthMm, rowDepthMm } from './core/model';
+import { totalQuantities } from './core/bom';
+import { parseProject, serialize } from './core/project';
 import './style.css';
 
 const svgNS = 'http://www.w3.org/2000/svg';
-const planUnitsPerMm = { length: 1 / 9, depth: 86 / 1100 };
+// Tamaño en pantalla derivado siempre de las medidas en mm.
+function sizeItem(c) {
+  if (c.type === 'rack') {
+    c.w = rowLengthMm({ bays: c.bays, bayClearMm: c.lengthMm }) * PX_PER_MM;
+    c.h = rowDepthMm(c) * PX_PER_MM;
+  } else if (c.type === 'aisle') {
+    c.w = c.lengthMm * PX_PER_MM;
+    c.h = (c.aisleWidthMm ?? c.depthMm) * PX_PER_MM;
+  }
+  return c;
+}
 const layerNames = {
   estructura: 'Estructura',
   cotas: 'Cotas',
@@ -21,12 +34,13 @@ const state = {
   snap: true,
   layersOpen: false,
   components: [
-    { id: 'rack-a', type: 'rack', code: 'R-01', x: 220, y: 168, w: 300, h: 86, lengthMm: 2700, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2400, load: '3 × 2.400 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
-    { id: 'rack-b', type: 'rack', code: 'R-02', x: 220, y: 338, w: 300, h: 86, lengthMm: 2700, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2400, load: '3 × 2.400 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
-    { id: 'rack-c', type: 'rack', code: 'R-03', x: 648, y: 168, w: 260, h: 86, lengthMm: 2340, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2000, load: '3 × 2.000 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
-    { id: 'rack-d', type: 'rack', code: 'R-04', x: 648, y: 338, w: 260, h: 86, lengthMm: 2340, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2000, load: '3 × 2.000 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
-    { id: 'dock', type: 'dock', code: 'M-01', x: 1000, y: 172, w: 100, h: 140, levels: 1, load: 'Carga / descarga', color: '#5bc0be', layer: 'circulacion', label: 'Muelle de carga' },
-    { id: 'guard', type: 'guard', code: 'P-01', x: 1002, y: 350, w: 98, h: 70, levels: 1, load: 'Protección', color: '#e0b24d', layer: 'seguridad', label: 'Protección de esquina' },
+    { id: 'rack-a', type: 'rack', code: 'R-01', x: 120, y: 150, w: 1, h: 1, bays: 3, backToBack: false, systemType: 'convencional', lengthMm: 2700, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2400, load: '3 × 2.400 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
+    { id: 'rack-b', type: 'rack', code: 'R-02', x: 120, y: 405, w: 1, h: 1, bays: 3, backToBack: false, systemType: 'convencional', lengthMm: 2700, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2400, load: '3 × 2.400 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
+    { id: 'rack-c', type: 'rack', code: 'R-03', x: 600, y: 150, w: 1, h: 1, bays: 3, backToBack: false, systemType: 'convencional', lengthMm: 2340, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2000, load: '3 × 2.000 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
+    { id: 'rack-d', type: 'rack', code: 'R-04', x: 600, y: 405, w: 1, h: 1, bays: 3, backToBack: false, systemType: 'convencional', lengthMm: 2340, depthMm: 1100, heightMm: 4200, levels: 3, loadPerLevelKg: 2000, load: '3 × 2.000 kg', color: '#d18a3e', layer: 'estructura', label: 'Alineación rack' },
+    { id: 'aisle-a', type: 'aisle', code: 'PA-01', x: 120, y: 225, w: 1, h: 1, lengthMm: 8370, depthMm: 3200, aisleWidthMm: 3200, levels: 1, color: '#5bc0be', layer: 'circulacion', label: 'Pasillo de maniobra' },
+    { id: 'dock', type: 'dock', code: 'M-01', x: 1040, y: 160, w: 60, h: 70, levels: 1, load: 'Carga / descarga', color: '#5bc0be', layer: 'circulacion', label: 'Muelle de carga' },
+    { id: 'guard', type: 'guard', code: 'P-01', x: 1040, y: 340, w: 40, h: 30, levels: 1, load: 'Protección', color: '#e0b24d', layer: 'seguridad', label: 'Protección de esquina' },
   ],
   dragging: null,
   engineering: { systemId: 'convencional', category: 'todos', view: 'triple', params: { L: 2700, H: 7500, P: 1100, N: 4, M: 4, Q: 1000, unit: 'europalet', equip: 'retractil', layout: 'doble' }, layers: { steel: true, dims: true, loads: true, equip: true, safety: true, grid: true } },
@@ -67,8 +81,6 @@ app.innerHTML = `
           <div class="canvas-tools"><button class="mini-btn" data-action="fit">Ajustar</button><span class="tiny-divider"></span><button class="zoom-btn" data-action="zoom-out">−</button><span class="zoom-value">100%</span><button class="zoom-btn" data-action="zoom-in">+</button><span class="tiny-divider"></span><button class="mini-btn grid-switch active" data-action="grid">▦ Rejilla</button><button class="mini-btn snap-switch active" data-action="snap">⌁ Snap</button></div>
         </div>
         <div class="canvas-wrap" id="canvasWrap">
-          <div class="coordinate-ruler ruler-top"><span>0</span><span>2 m</span><span>4 m</span><span>6 m</span><span>8 m</span><span>10 m</span><span>12 m</span><span>14 m</span></div>
-          <div class="coordinate-ruler ruler-left"><span>0</span><span>2 m</span><span>4 m</span><span>6 m</span><span>8 m</span></div>
           <svg id="drawingCanvas" viewBox="0 0 1200 640" role="img" aria-label="Plano técnico de almacenaje industrial">
             <defs>
               <pattern id="smallGrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M 20 0 L 0 0 0 20" fill="none" stroke="#2c3b43" stroke-width="0.65" opacity="0.65"/></pattern>
@@ -80,27 +92,23 @@ app.innerHTML = `
             <rect class="grid-layer" x="0" y="0" width="1200" height="640" fill="url(#grid)"/>
             <g class="axis-labels"><text x="20" y="28">N ↑</text><text x="1125" y="620">E →</text><text x="70" y="600">NAVE 02 / SECTOR A</text></g>
             <g class="building-outline"><rect x="70" y="72" width="1060" height="500" rx="2"/><path d="M70 530 H1130"/><path d="M70 540 H1130" stroke-dasharray="3 5"/></g>
-            <g class="zone-labels"><text x="92" y="101">ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL</text><text x="1015" y="101">E. 1:100</text><text x="92" y="560">Losa de hormigón · tolerancia general ± 3 mm</text></g>
-            <g id="aisles-layer"><rect class="aisle-zone" x="168" y="270" width="788" height="52" rx="2"/><text x="540" y="300" text-anchor="middle">PASILLO DE MANIOBRA · g = 3.200 mm</text><rect class="aisle-zone" x="168" y="442" width="788" height="52" rx="2"/><text x="540" y="472" text-anchor="middle">PASILLO DE MANIOBRA · g = 3.200 mm</text></g>
-            <g id="dimensions-layer">
-              <g class="dimension-line"><path d="M220 130 V147 M520 130 V147 M220 138 H520"/><path d="M220 138 l8 -4 v8 z M520 138 l-8 -4 v8 z" fill="#f0a34b"/><text x="370" y="128" text-anchor="middle">L = 2.700 mm</text></g>
-              <g class="dimension-line"><path d="M574 270 V322 M574 270 H592 M574 322 H592 M583 270 V322"/><path d="M583 270 l-4 8 h8 z M583 322 l-4 -8 h8 z" fill="#f0a34b"/><text x="602" y="301">g = 3.200</text></g>
-              <g class="dimension-line secondary"><path d="M978 168 V254 M960 168 H978 M960 254 H978 M969 168 V254"/><path d="M969 168 l-4 8 h8 z M969 254 l-4 -8 h8 z" fill="#f0a34b"/><text x="985" y="215">D = 1.100</text></g>
-            </g>
+            <g class="zone-labels"><text x="92" y="101">ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL</text><text x="1015" y="101">LIENZO 24 × 12,8 m</text><text x="92" y="560">Losa de hormigón · tolerancia general ± 3 mm</text></g>
+            <g id="aisles-layer"></g>
+            <g id="dimensions-layer"></g>
             <g id="components-layer"></g>
-            <g id="annotations-layer"><g class="callout"><circle cx="175" cy="182" r="12"/><text x="175" y="186" text-anchor="middle">A</text><path d="M187 182 H212"/><text x="130" y="165">Detalle de bastidor</text></g><g class="callout cyan"><circle cx="1045" cy="448" r="12"/><text x="1045" y="452" text-anchor="middle">B</text><path d="M1033 448 H975"/><text x="1036" y="478">Protección de puntal</text></g></g>
+            <g id="annotations-layer"></g>
             <g id="cursor-crosshair" opacity="0"><path d="M0 0 H1200 M0 0 V640"/></g>
           </svg>
           <div class="canvas-hint">Selecciona un elemento o elige una herramienta para empezar <span>·</span> <b>⌘ S</b> guardar</div>
         </div>
-        <div class="canvas-footer"><div class="footer-stat"><span class="footer-icon">⌗</span><span>Coordenadas</span><strong id="coords">X 4.20 m&nbsp;&nbsp; Y 2.75 m</strong></div><div class="footer-stat"><span class="footer-icon">◉</span><span>Elementos</span><strong id="element-count">6 componentes</strong></div><div class="footer-stat"><span class="footer-icon">⌁</span><span>Snap activo</span><strong>50 mm</strong></div><div class="footer-spacer"></div><div class="footer-norm"><span class="green-check">✓</span> Norma de referencia <strong>EN 15620</strong><span class="footer-sep">|</span> Sistema europeo · 1er diedro</div></div>
+        <div class="canvas-footer"><div class="footer-stat"><span class="footer-icon">⌗</span><span>Coordenadas</span><strong id="coords">X 4.20 m&nbsp;&nbsp; Y 2.75 m</strong></div><div class="footer-stat"><span class="footer-icon">◉</span><span>Elementos</span><strong id="element-count">6 componentes</strong></div><div class="footer-stat"><span class="footer-icon">⌁</span><span>Snap activo</span><strong>100 mm</strong></div><div class="footer-spacer"></div><div class="footer-norm"><span class="green-check">✓</span> Norma de referencia <strong>EN 15620</strong><span class="footer-sep">|</span> Sistema europeo · 1er diedro</div></div>
       </main>
       <aside class="inspector">
         <div class="inspector-head"><div><span class="eyebrow">INSPECTOR</span><h2>Propiedades</h2></div><button class="close-inspector">×</button></div>
         <div class="selection-card"><div class="selection-symbol rack-symbol">▤</div><div><span class="eyebrow amber">SELECCIONADO</span><strong id="selected-name">Alineación rack</strong><span id="selected-code" class="mono muted">R-01 · Estructura</span></div><span class="selection-grip">⋮</span></div>
         <div class="inspector-scroll">
           <section class="form-section"><div class="section-title">Identificación <span>⌄</span></div><label>Identificador<input id="prop-code" value="R-01" /></label><label>Descripción<input id="prop-label" value="Alineación rack" /></label></section>
-          <section class="form-section"><div class="section-title">Geometría <span>⌄</span></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Cota nominal · <span>EN 15620</span></div></section>
+          <section class="form-section"><div class="section-title">Geometría <span>⌄</span></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Módulos<input id="prop-bays" type="number" min="1" max="100" step="1" value="1" /><em>uds</em></label><label>Doble fila<input id="prop-double" type="checkbox" /></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Cota nominal · <span>EN 15620</span></div></section>
           <section class="form-section"><div class="section-title">Prestaciones <span>⌄</span></div><label>Carga por nivel<div class="input-with-suffix"><input id="prop-load" type="number" min="0" max="100000" step="50" value="2400" /><span>kg</span></div></label><label>Material<div class="select-like">Acero galvanizado <span>⌄</span></div></label></section>
           <section class="form-section"><div class="section-title">Capa y representación <span>⌄</span></div><label>Capa<div class="select-like"><span class="layer-dot structure"></span>Estructura <span>⌄</span></div></label><label>Color<div class="color-row"><span class="color-swatch"></span><span class="mono">#D18A3E</span><button class="small-link">Cambiar</button></div></label></section>
           <section class="notes-section"><div class="section-title">Notas técnicas <span>⌄</span></div><textarea id="prop-notes">Verificar anclaje a losa según cálculo. Holgura vertical mínima 100 mm.</textarea></section>
@@ -145,44 +153,20 @@ const toast = document.querySelector('#toast');
 
 function loadSavedProject() {
   try {
-    const saved = localStorage.getItem('rackdraft-project');
+    const saved = localStorage.getItem('rackdraft-project-v2') ?? localStorage.getItem('rackdraft-project');
     if (!saved) return;
-
-    const components = JSON.parse(saved);
-    const validLayers = new Set(Object.keys(layerNames));
-    const validTypes = new Set(['rack', 'dock', 'guard', 'aisle', 'annotation']);
-    if (!Array.isArray(components) || components.some(c =>
-      !c || typeof c !== 'object' ||
-      typeof c.id !== 'string' || !/^[\w-]{1,80}$/.test(c.id) ||
-      !validTypes.has(c.type) || !validLayers.has(c.layer) ||
-      !['x', 'y', 'w', 'h', 'levels'].every(key => Number.isFinite(Number(c[key]))) ||
-      !Number.isInteger(Number(c.levels)) || Number(c.levels) < 1 || Number(c.levels) > 20 ||
-      Number(c.w) <= 0 || Number(c.h) <= 0 ||
-      typeof c.code !== 'string' || typeof c.label !== 'string'
-    )) throw new Error('El archivo guardado no tiene un formato válido.');
-
-    state.components = components.map(c => {
-      const component = {
-        ...c,
-        x: Number(c.x),
-        y: Number(c.y),
-        w: Number(c.w),
-        h: Number(c.h),
-        levels: Number(c.levels),
-      };
-      return { ...component, ...componentDimensions(component) };
-    });
+    const { components, migrated } = parseProject(saved);
+    state.components = components.map(sizeItem);
     state.selectedId = state.components[0]?.id;
-    if (localStorage.getItem('rackdraft-load-rule') !== '2') showToast('Proyecto antiguo: revisa la carga por nivel de cada rack');
+    if (migrated) setTimeout(() => showToast('Proyecto antiguo convertido: revisa módulos y carga de cada fila'), 300);
   } catch (error) {
-    showToast(`No se pudo cargar el proyecto guardado: ${error.message}`);
+    setTimeout(() => showToast(`No se pudo cargar el proyecto guardado: ${error.message}`), 300);
   }
 }
 
 function saveProject() {
   try {
-    localStorage.setItem('rackdraft-project', JSON.stringify(state.components));
-    localStorage.setItem('rackdraft-load-rule', '2');
+    localStorage.setItem('rackdraft-project-v2', serialize(state.components));
     showToast('Proyecto guardado localmente');
   } catch (error) {
     showToast(`No se pudo guardar el proyecto: ${error.message}`);
@@ -242,8 +226,8 @@ function componentDimensions(c) {
   const loadMatch = String(c.load ?? '').match(/[×x]\s*([\d.,]+)/i);
   const parsedLoad = loadMatch ? Number(loadMatch[1].replace(/\./g, '').replace(',', '.')) : 0;
   return {
-    lengthMm: Number.isFinite(Number(c.lengthMm)) ? Number(c.lengthMm) : Math.round(c.w * 9),
-    depthMm: c.type === 'aisle' && Number.isFinite(Number(c.aisleWidthMm)) ? Number(c.aisleWidthMm) : Number.isFinite(Number(c.depthMm)) ? Number(c.depthMm) : Math.round(c.h / planUnitsPerMm.depth),
+    lengthMm: Number.isFinite(Number(c.lengthMm)) ? Number(c.lengthMm) : Math.round(c.w / PX_PER_MM),
+    depthMm: c.type === 'aisle' && Number.isFinite(Number(c.aisleWidthMm)) ? Number(c.aisleWidthMm) : Number.isFinite(Number(c.depthMm)) ? Number(c.depthMm) : Math.round(c.h / PX_PER_MM),
     heightMm: Number.isFinite(Number(c.heightMm)) ? Number(c.heightMm) : (c.type === 'rack' ? 4200 : Math.round(c.h * 12.8)),
     loadPerLevelKg: Number.isFinite(Number(c.loadPerLevelKg)) ? Number(c.loadPerLevelKg) : parsedLoad,
   };
@@ -289,14 +273,14 @@ function componentViewBox(c) {
   const height = Math.max(90, Math.min(250, dimensions.heightMm / 22));
   const baseY = 305 + row * 235;
   if (state.view === 'Alzado') {
-    return { x: c.x, y: baseY - height, w: Math.max(90, Math.min(760, dimensions.lengthMm / 9)), h: height };
+    return { x: c.x, y: baseY - height, w: Math.max(90, Math.min(760, rowLengthMm({ bays: c.bays, bayClearMm: c.lengthMm }) / 20)), h: height };
   }
   return { x: c.x, y: baseY - height, w: Math.max(60, Math.min(210, dimensions.depthMm / 9)), h: height };
 }
 
 function rackProjectionMarkup(c, selectedClass) {
   const d = componentDimensions(c), box = componentViewBox(c), bottom = box.y + box.h;
-  const bays = state.view === 'Perfil' ? 1 : 3;
+  const bays = state.view === 'Perfil' ? 1 : c.bays;
   const bayWidth = box.w / bays;
   const levelY = level => bottom - 9 - (level + 1) * ((box.h - 18) / c.levels);
   const beams = Array.from({ length: c.levels }, (_, i) => `M${box.x} ${levelY(i)} H${box.x + box.w}`).join(' ');
@@ -323,11 +307,11 @@ function componentMarkup(c) {
   }
   if (c.type === 'rack') {
     const dimensions = componentDimensions(c);
-    const colW = c.w / 3;
+    const colW = c.w / c.bays;
     let pallets = '';
     const levelPitch = (c.h - 16) / c.levels;
     const beams = Array.from({ length: c.levels }, (_, i) => `M${c.x} ${c.y+c.h-8-(i+1)*levelPitch} H${c.x+c.w}`).join(' ');
-    for (let i=0;i<3;i++) {
+    for (let i=0;i<c.bays;i++) {
       for (let j=0;j<c.levels;j++) {
         const inset = Math.min(20, Math.max(4, (colW - 8) / 2));
         const x = c.x + i * colW + inset, y = c.y + c.h - 17 - j * levelPitch;
@@ -342,7 +326,15 @@ function componentMarkup(c) {
   return `<g class="component guard-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="guard-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/><path d="M${c.x+c.w*.22} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.5} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.78} ${c.y+c.h*.17}v${c.h*.66}"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle">PROTECCIÓN</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
 }
 
+function renderDimension() {
+  const c = selected();
+  const layer = document.querySelector('#dimensions-layer');
+  if (!c || c.type !== 'rack') { layer.innerHTML = ''; return; }
+  const y = c.y - 36, end = c.x + c.w;
+  layer.innerHTML = `<g class="dimension-line"><path d="M${c.x} ${y - 8} V${c.y} M${end} ${y - 8} V${c.y} M${c.x} ${y} H${end}"/><text x="${c.x + c.w / 2}" y="${y - 6}" text-anchor="middle">${c.bays} × ${c.lengthMm} · total ${Math.round(c.w / PX_PER_MM)} mm · fondo ${Math.round(c.h / PX_PER_MM)} mm</text></g>`;
+}
 function renderComponents() {
+  renderDimension();
   componentsLayer.innerHTML = state.components.filter(c => c.layer === state.activeLayer || c.id === state.selectedId || state.activeLayer === 'estructura').map(componentMarkup).join('');
   componentsLayer.querySelectorAll('.component').forEach(el => {
     el.addEventListener('pointerdown', startDrag);
@@ -361,6 +353,9 @@ function selectComponent(id) {
   document.querySelector('#prop-length').value = dimensions.lengthMm;
   document.querySelector('#prop-depth').value = dimensions.depthMm;
   document.querySelector('#prop-levels').value = c.levels;
+  for (const id of ['#prop-bays', '#prop-double']) document.querySelector(id).closest('label').hidden = c.type !== 'rack';
+  document.querySelector('#prop-bays').value = c.bays ?? 1;
+  document.querySelector('#prop-double').checked = c.backToBack === true;
   document.querySelector('#prop-height').value = dimensions.heightMm;
   document.querySelector('#prop-load').value = dimensions.loadPerLevelKg;
   const sections = document.querySelectorAll('.inspector-scroll > .form-section');
@@ -394,11 +389,11 @@ svg.addEventListener('pointermove', e => {
   const c = state.components.find(item => item.id === state.dragging.id); if (!c) return;
   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
   const matrix = svg.getScreenCTM().inverse(); const local = pt.matrixTransform(matrix);
-  const snap = state.snap ? 10 : 1;
+  const snap = state.snap ? 5 : 1;
   c.x = Math.round((local.x - state.dragging.dx) / snap) * snap;
   c.y = Math.round((local.y - state.dragging.dy) / snap) * snap;
   renderComponents();
-  document.querySelector('#coords').textContent = `X ${(c.x/100).toFixed(2)} m   Y ${(c.y/100).toFixed(2)} m`;
+  document.querySelector('#coords').textContent = `X ${(c.x/PX_PER_MM/1000).toFixed(2)} m   Y ${(c.y/PX_PER_MM/1000).toFixed(2)} m`;
 });
 svg.addEventListener('click', e => {
   if (!['rack', 'aisle', 'annotation'].includes(state.activeTool) || e.target.closest('.component')) return;
@@ -422,8 +417,8 @@ window.addEventListener('pointerup', () => {
 
 function addComponent(type, position) {
   const templates = {
-    rack: { prefix:'R', type:'rack', x:350, y:235, w:260, h:86, lengthMm:2340, depthMm:1100, heightMm:4200, levels:3, loadPerLevelKg:2400, load:'3 × 2.400 kg', color:'#d18a3e', layer:'estructura', label:'Nueva alineación rack' },
-    aisle: { prefix:'PA', type:'aisle', x:350, y:285, w:420, h:52, lengthMm:3780, depthMm:3200, aisleWidthMm:3200, heightMm:0, levels:1, loadPerLevelKg:0, color:'#5bc0be', layer:'circulacion', label:'Pasillo de maniobra' },
+    rack: { prefix:'R', type:'rack', x:350, y:235, w:1, h:1, bays:1, backToBack:false, systemType:'convencional', lengthMm:2340, depthMm:1100, heightMm:4200, levels:3, loadPerLevelKg:2400, load:'3 × 2.400 kg', color:'#d18a3e', layer:'estructura', label:'Nueva alineación rack' },
+    aisle: { prefix:'PA', type:'aisle', x:350, y:285, w:1, h:1, lengthMm:3780, depthMm:3200, aisleWidthMm:3200, heightMm:0, levels:1, loadPerLevelKg:0, color:'#5bc0be', layer:'circulacion', label:'Pasillo de maniobra' },
     annotation: { prefix:'N', type:'annotation', x:760, y:430, w:180, h:32, lengthMm:1620, depthMm:400, heightMm:0, levels:1, loadPerLevelKg:0, color:'#e0b24d', layer:'anotaciones', label:'Nueva nota técnica' },
   };
   const template = templates[type];
@@ -434,6 +429,7 @@ function addComponent(type, position) {
     return match ? Math.max(max, Number(match[1])) : max;
   }, 0) + 1;
   const c = { id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code: `${prefix}-${String(nextNumber).padStart(2,'0')}`, ...properties };
+  sizeItem(c);
   if (position) {
     const snap = state.snap ? 5 : 1;
     c.x = Math.max(0, Math.min(1200 - c.w, Math.round((position.x - c.w / 2) / snap) * snap));
@@ -470,17 +466,15 @@ function applyProps() {
     return;
   }
 
+  const bays = Number(document.querySelector('#prop-bays').value);
+  if (c.type === 'rack' && (!Number.isInteger(bays) || bays < 1 || bays > 100)) { showToast('Los módulos deben ser un entero entre 1 y 100.'); return; }
   recordHistory();
+  if (c.type === 'rack') { c.bays = bays; c.backToBack = document.querySelector('#prop-double').checked; }
   c.code = document.querySelector('#prop-code').value.trim() || c.code;
   c.label = document.querySelector('#prop-label').value.trim() || c.label;
   Object.assign(c, values);
-  c.w = Math.min(1000, values.lengthMm * planUnitsPerMm.length);
-  if (c.type === 'aisle') {
-    c.aisleWidthMm = values.depthMm;
-    c.h = Math.max(12, Math.min(180, values.depthMm / 60));
-  } else {
-    c.h = Math.min(500, values.depthMm * planUnitsPerMm.depth);
-  }
+  if (c.type === 'aisle') c.aisleWidthMm = values.depthMm;
+  sizeItem(c);
   c.x = Math.max(0, Math.min(1200 - c.w, c.x));
   c.y = Math.max(0, Math.min(640 - c.h, c.y));
   if (c.type === 'rack') {
@@ -496,7 +490,7 @@ function updateView(view) {
   document.querySelector('.zone-labels text').textContent = view === 'Planta'
     ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL'
     : view === 'Alzado' ? 'ALZADO FRONTAL · ELEVACIÓN ESQUEMÁTICA' : 'PERFIL · SECCIÓN TRANSVERSAL ESQUEMÁTICA';
-  document.querySelector('.zone-labels text:nth-child(2)').textContent = view === 'Planta' ? 'E. 1:100' : 'VISTA ORTOGONAL';
+  document.querySelector('.zone-labels text:nth-child(2)').textContent = view === 'Planta' ? 'LIENZO 24 × 12,8 m' : 'VISTA ORTOGONAL';
   document.querySelector('#aisles-layer').style.display = view === 'Planta' ? '' : 'none';
   document.querySelector('#dimensions-layer').style.display = view === 'Planta' ? '' : 'none';
   document.querySelector('#annotations-layer').style.display = view === 'Planta' ? '' : 'none';
@@ -545,21 +539,20 @@ function renderEngineeringPanel() {
 function openEngineering(){renderEngineeringPanel();document.querySelector('#engineeringModal').classList.remove('hidden');}
 function selectEngineeringSystem(id){const sys=engineeringCatalog.find(s=>s.id===id);if(!sys)return;state.engineering.systemId=id;state.engineering.params={...sys.defaults};renderEngineeringPanel();showToast(`${sys.name} cargado en el panel de ingeniería`);}
 function applyEngineeringPreset(index){const sys=currentEngineeringSystem();if(sys.presets[index]){state.engineering.params={...sys.presets[index][1]};renderEngineeringPanel();showToast(`Escenario ${sys.presets[index][0]} aplicado`);}}
-function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){recordHistory();rack.lengthMm=m.p.L;rack.depthMm=m.p.P;rack.heightMm=m.p.H;rack.loadPerLevelKg=m.levelLoad;rack.w=Math.min(1000,m.p.L*planUnitsPerMm.length);rack.h=Math.min(500,m.p.P*planUnitsPerMm.depth);rack.levels=Math.min(20,m.p.N);rack.load=`${rack.levels} × ${rack.loadPerLevelKg.toLocaleString('es-ES')} kg`;rack.x=Math.max(0,Math.min(1200-rack.w,rack.x));rack.y=Math.max(0,Math.min(640-rack.h,rack.y));renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} · E. 1:100`;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
+function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){recordHistory();rack.lengthMm=m.p.L;rack.depthMm=m.p.P;rack.heightMm=m.p.H;rack.loadPerLevelKg=m.levelLoad;rack.bays=m.p.M;rack.systemType=m.sys.id;rack.backToBack=m.p.layout==='doble'&&!['compacta','pushback','dinamica','shuttle'].includes(m.sys.id);sizeItem(rack);rack.levels=Math.min(20,m.p.N);rack.load=`${rack.levels} × ${rack.loadPerLevelKg.toLocaleString('es-ES')} kg`;rack.x=Math.max(0,Math.min(1200-rack.w,rack.x));rack.y=Math.max(0,Math.min(640-rack.h,rack.y));renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} `;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
 function bomRows() {
   const racks = state.components.filter(c => c.type === 'rack');
-  const rackCount = racks.length;
-  const levelCount = racks.reduce((sum, c) => sum + (Number(c.levels) || 1), 0);
-  const beamCount = levelCount * 2;
-  const refs = racks.map(c => c.code).join(', ');
+  const q = totalQuantities(racks.map(c => ({ code: c.code, systemType: c.systemType, bays: c.bays, bayClearMm: c.lengthMm, depthMm: c.depthMm, levels: c.levels, backToBack: c.backToBack })));
+  const skipped = racks.filter(c => c.systemType !== 'convencional').map(c => c.code);
+  const refs = racks.filter(c => c.systemType === 'convencional').map(c => c.code).join(', ');
   const rows = [
-    { mark: 1, code: 'APR-01', description: 'Puntal principal de bastidor', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: rackCount * 2, spec: 'Perfil 48,2 × 63,2 × 1,8 mm', finish: 'Galvanizado / azul RAL 5019', refs },
-    { mark: 2, code: 'APR-02', description: 'Diagonal de celosía', material: 'Acero S220 GD', unit: 'bastidor', quantity: rackCount, quantityLabel: 'Según altura', spec: 'Perfil C formado en frío', finish: 'Pregalvanizado', refs },
-    { mark: 3, code: 'APR-03', description: 'Larguero de módulo de carga', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: beamCount, spec: 'Perfil cajón 72 × 25 × 2,0 mm', finish: 'Epoxi naranja RAL 2004', refs },
-    { mark: 4, code: 'APR-04', description: 'Conector / garra', material: 'Acero laminado en frío DC01', unit: 'ud', quantity: beamCount * 2, spec: 'Estampado con ganchos troquelados', finish: 'Soldado al larguero', refs },
-    { mark: 5, code: 'APR-05', description: 'Clavija de seguridad CES', material: 'Acero cincado de alta resistencia', unit: 'ud', quantity: beamCount * 2, spec: 'Diámetro adaptado a perforación', finish: 'Cincado brillante', refs },
-    { mark: 6, code: 'APR-06', description: 'Placa base de nivelación', material: 'Acero S235 JR', unit: 'ud', quantity: rackCount * 2, spec: '150 × 120 × 6 mm', finish: 'Galvanizado en caliente', refs },
-    { mark: 7, code: 'APR-07', description: 'Anclaje estructural a losa', material: 'Acero de expansión M12 / M16', unit: 'ud', quantity: rackCount * 4, spec: 'Longitud según cálculo de losa', finish: 'Cincado', refs },
+    { mark: 1, code: 'APR-01', description: 'Puntal principal de bastidor', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: q.uprights, spec: 'Perfil 48,2 × 63,2 × 1,8 mm', finish: 'Galvanizado / azul RAL 5019', refs },
+    { mark: 2, code: 'APR-02', description: 'Diagonal de celosía', material: 'Acero S220 GD', unit: 'bastidor', quantity: q.frames, quantityLabel: 'Según altura', spec: 'Perfil C formado en frío', finish: 'Pregalvanizado', refs },
+    { mark: 3, code: 'APR-03', description: 'Larguero de módulo de carga', material: 'Acero S350 GD / S355 JR', unit: 'ud', quantity: q.beams, spec: 'Perfil cajón 72 × 25 × 2,0 mm', finish: 'Epoxi naranja RAL 2004', refs },
+    { mark: 4, code: 'APR-04', description: 'Conector / garra', material: 'Acero laminado en frío DC01', unit: 'ud', quantity: q.connectors, spec: 'Estampado con ganchos troquelados', finish: 'Soldado al larguero', refs },
+    { mark: 5, code: 'APR-05', description: 'Clavija de seguridad CES', material: 'Acero cincado de alta resistencia', unit: 'ud', quantity: q.pins, spec: 'Diámetro adaptado a perforación', finish: 'Cincado brillante', refs },
+    { mark: 6, code: 'APR-06', description: 'Placa base de nivelación', material: 'Acero S235 JR', unit: 'ud', quantity: q.basePlates, spec: '150 × 120 × 6 mm', finish: 'Galvanizado en caliente', refs },
+    { mark: 7, code: 'APR-07', description: 'Anclaje estructural a losa', material: 'Acero de expansión M12 / M16', unit: 'ud', quantity: q.anchors, spec: 'Longitud según cálculo de losa', finish: 'Cincado', refs },
   ];
   const extras = state.components.filter(c => c.type === 'dock' || c.type === 'guard');
   const extraGroups = new Map();
@@ -571,17 +564,20 @@ function bomRows() {
     const current = extraGroups.get(key) || { ...defaults, quantity: 0, refs: [] };
     current.quantity += 1; current.refs.push(c.code); extraGroups.set(key, current);
   });
-  return [...rows, ...extraGroups.values()];
+  const pending = skipped.length ? [{ mark: 10, code: 'SIN-BOM', description: 'Filas sin despiece (tipología no convencional)', material: '—', unit: 'filas', quantity: skipped.length, spec: skipped.join(', '), finish: '—', refs: skipped }] : [];
+  return [...rows, ...extraGroups.values(), ...pending];
 }
 const BOM_WARNING = 'BORRADOR: BOM Y CARGAS NO VALIDADAS';
 function escapeDxf(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/[éèê]/g, 'e').replace(/[áàâ]/g, 'a').replace(/[íìî]/g, 'i').replace(/[óòô]/g, 'o').replace(/[úùû]/g, 'u').replace(/ñ/g, 'n'); }
-function dxfText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',String(x),'20',String(y),'40',String(height),'1',escapeDxf(text)); }
-function dxfLine(parts, layer, x1, y1, x2, y2) { parts.push('0','LINE','8',layer,'10',String(x1),'20',String(y1),'11',String(x2),'21',String(y2)); }
+const dx = x => String(Math.round(x / PX_PER_MM));
+const dy = y => String(Math.round((640 - y) / PX_PER_MM));
+function dxfText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',dx(x),'20',dy(y),'40',String(height * 60),'1',escapeDxf(text)); }
+function dxfLine(parts, layer, x1, y1, x2, y2) { parts.push('0','LINE','8',layer,'10',dx(x1),'20',dy(y1),'11',dx(x2),'21',dy(y2)); }
 function dxfRect(parts, layer, x, y, w, h) { dxfLine(parts,layer,x,y,x+w,y); dxfLine(parts,layer,x+w,y,x+w,y+h); dxfLine(parts,layer,x+w,y+h,x,y+h); dxfLine(parts,layer,x,y+h,x,y); }
 function buildPlanDxf() {
   const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
   dxfRect(parts,'NAVE',70,72,1060,500);
-  dxfText(parts,92,590,`RACKDRAFT · CENTRO LOGISTICO NORTE · ${state.view.toUpperCase()} · ${state.view === 'Planta' ? 'E 1:100' : 'VISTA ESQUEMATICA'}`,3);
+  dxfText(parts,92,590,`RACKDRAFT · CENTRO LOGISTICO NORTE · ${state.view.toUpperCase()} · ${state.view === 'Planta' ? 'PLANTA EN MM' : 'VISTA ESQUEMATICA'}`,3);
   state.components.forEach(c => {
     const box = componentViewBox(c);
     const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'aisle' || c.type === 'dock' ? 'CIRCULACION' : c.type === 'annotation' ? 'ANOTACIONES' : 'SEGURIDAD';
@@ -603,39 +599,37 @@ function buildPlanDxf() {
         dxfLine(parts,layer,box.x,y,box.x+box.w,y);
       }
       if (state.view === 'Planta') {
-        for (let i=1;i<3;i++) dxfLine(parts,layer,box.x+(box.w/3)*i,box.y,box.x+(box.w/3)*i,box.y+box.h);
+        for (let i=1;i<c.bays;i++) dxfLine(parts,layer,box.x+(box.w/c.bays)*i,box.y,box.x+(box.w/c.bays)*i,box.y+box.h);
       }
     }
   });
-  if (state.view === 'Planta') {
-    dxfText(parts,370,510,'L = 2.700 mm',2.5); dxfText(parts,600,315,'g = 3.200 mm',2.5); dxfText(parts,985,230,'D = 1.100 mm',2.5);
-  }
   parts.push('0','ENDSEC','0','EOF');
   return parts.join('\n')+'\n';
 }
 function displayQuantity(row) { return row.quantityLabel || String(row.quantity); }
+function sheetText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',String(x),'20',String(y),'40',String(height),'1',escapeDxf(text)); }
 function buildBomDxf() {
   const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
-  dxfText(parts,20,300,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5);
-  dxfText(parts,20,310,BOM_WARNING,4);
-  dxfText(parts,20,290,'CENTRO LOGISTICO NORTE · FASE 02',2.8);
-  dxfText(parts,300,280,'CONFIGURACION DE RACKS · mm',2.5);
+  sheetText(parts,20,300,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5);
+  sheetText(parts,20,310,BOM_WARNING,4);
+  sheetText(parts,20,290,'CENTRO LOGISTICO NORTE · FASE 02',2.8);
+  sheetText(parts,300,280,'CONFIGURACION DE RACKS · mm',2.5);
   state.components.filter(c => c.type === 'rack').forEach((c,i) => {
     const d = componentDimensions(c);
-    dxfText(parts,300,268-i*10,`${c.code} · L${d.lengthMm} D${d.depthMm} H${d.heightMm} · N${c.levels} · Q${d.loadPerLevelKg} kg/nivel`,2);
+    sheetText(parts,300,268-i*10,`${c.code} · L${d.lengthMm} D${d.depthMm} H${d.heightMm} · N${c.levels} · Q${d.loadPerLevelKg} kg/nivel`,2);
   });
-  dxfText(parts,20,280,'MARCA / CODIGO',2.5);
-  dxfText(parts,70,280,'DENOMINACION',2.5);
-  dxfText(parts,155,280,'CANT.',2.5);
-  dxfText(parts,185,280,'MATERIAL / PERFIL',2.5);
-  bomRows().forEach((row,i)=>{const y=268-i*12; dxfText(parts,20,y,`${row.mark} / ${row.code}`,2.5); dxfText(parts,70,y,row.description,2.5); dxfText(parts,155,y,displayQuantity(row),2.5); dxfText(parts,185,y,`${row.material} · ${row.spec}`,2.5);});
-  dxfText(parts,20,120,'ACABADO Y REFERENCIAS EN 15620 · EN 15629 · EN 15635',2.5);
+  sheetText(parts,20,280,'MARCA / CODIGO',2.5);
+  sheetText(parts,70,280,'DENOMINACION',2.5);
+  sheetText(parts,155,280,'CANT.',2.5);
+  sheetText(parts,185,280,'MATERIAL / PERFIL',2.5);
+  bomRows().forEach((row,i)=>{const y=268-i*12; sheetText(parts,20,y,`${row.mark} / ${row.code}`,2.5); sheetText(parts,70,y,row.description,2.5); sheetText(parts,155,y,displayQuantity(row),2.5); sheetText(parts,185,y,`${row.material} · ${row.spec}`,2.5);});
+  sheetText(parts,20,120,'ACABADO Y REFERENCIAS EN 15620 · EN 15629 · EN 15635',2.5);
   parts.push('0','ENDSEC','0','EOF');
   return parts.join('\n')+'\n';
 }
 function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Escala 1:100 · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
-function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); const viewTitle = state.view === 'Planta' ? 'Planta de almacenaje' : state.view === 'Alzado' ? 'Alzado frontal esquemático' : 'Perfil transversal esquemático'; openPrintDocument(`RackDraft · ${viewTitle}`, `<h1>${viewTitle} · Centro logístico Norte</h1><p><b>${BOM_WARNING}</b></p><p><b>Fase 02</b><br><small>${state.view === 'Planta' ? 'Escala 1:100 · ' : ''}Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
+function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Sin escala de impresión · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
+function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); const viewTitle = state.view === 'Planta' ? 'Planta de almacenaje' : state.view === 'Alzado' ? 'Alzado frontal esquemático' : 'Perfil transversal esquemático'; openPrintDocument(`RackDraft · ${viewTitle}`, `<h1>${viewTitle} · Centro logístico Norte</h1><p><b>${BOM_WARNING}</b></p><p><b>Fase 02</b><br><small>Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
 function rackConfigurationRows() {
   return state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
@@ -669,7 +663,7 @@ document.addEventListener('click', e => {
   if (!actionEl) return;
   const action = actionEl.dataset.action;
   if (action === 'grid') { state.grid = !state.grid; document.querySelector('.grid-layer').style.display = state.grid ? 'block' : 'none'; actionEl.classList.toggle('active', state.grid); showToast(state.grid ? 'Rejilla visible' : 'Rejilla oculta'); }
-  if (action === 'snap') { state.snap = !state.snap; actionEl.classList.toggle('active', state.snap); showToast(state.snap ? 'Snap de 50 mm activo' : 'Snap desactivado'); }
+  if (action === 'snap') { state.snap = !state.snap; actionEl.classList.toggle('active', state.snap); showToast(state.snap ? 'Snap de 100 mm activo' : 'Snap desactivado'); }
   if (action === 'zoom-in' || action === 'zoom-out') { state.zoom = Math.max(50, Math.min(150, state.zoom + (action === 'zoom-in' ? 10 : -10))); document.querySelector('.zoom-value').textContent = `${state.zoom}%`; svg.style.transform = `scale(${state.zoom/100})`; showToast(`Zoom ${state.zoom}%`); }
   if (action === 'fit') { state.zoom = 100; svg.style.transform = 'scale(1)'; document.querySelector('.zoom-value').textContent = '100%'; showToast('Plano ajustado a la vista'); }
   if (action === 'undo') undo();
@@ -728,5 +722,9 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'n') { state.activeTool='annotation'; updateToolButtons(); showToast('Haz clic en el plano para colocar una nota'); }
 });
 
+state.components.forEach(sizeItem);
 loadSavedProject();
+renderComponents();
+selectComponent(state.selectedId);
+updateComponentCount();
 renderComponents(); selectComponent(state.selectedId); updateComponentCount(); updateHistoryButtons();
