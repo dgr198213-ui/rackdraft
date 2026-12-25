@@ -3,7 +3,11 @@
 ## Arquitectura
 - Aplicación web estática con Vite y JavaScript modular en `src/main.js`.
 - El lienzo se representa con SVG para mantener cotas, etiquetas y geometría nítidas a cualquier zoom.
-- El estado del proyecto vive en memoria durante esta primera versión; las interacciones de selección, inserción, propiedades, capas, zoom, rejilla y exportación imprimible son funcionales.
+- El estado de edición vive en memoria; el usuario puede guardar los componentes en `localStorage` y recuperarlos en el mismo navegador. El historial local admite hasta 50 cambios del plano.
+- La herramienta Pasillo crea componentes `aisle` en la capa de circulación con longitud y ancho propios; Nota crea componentes `annotation` en anotaciones, con código y texto editables. No se reutilizan tipos de rack, muelle o protección para representar estos elementos.
+- Las interacciones de selección, inserción, propiedades, capas, zoom, rejilla, deshacer/rehacer y exportación imprimible están disponibles en esta primera versión.
+- `componentViewBox` y `rackProjectionMarkup` conservan la geometría en planta y generan proyecciones esquemáticas: Alzado mapea longitud/altura y Perfil profundidad/altura. No son vistas CAD normativas ni aptas para fabricación. En estas vistas se permite inspeccionar, pero la edición de posición e inserción queda reservada a Planta.
+- Las exportaciones de plano PDF/DXF siguen la vista activa; las cotas de planta y su escala se limitan a Planta. La BOM incluye familias de rack y auxiliares contabilizadas, no pasillos ni notas.
 - El panel de ingeniería añade un catálogo local de 9 tipologías, presets, parámetros métricos y validaciones orientativas; su salida puede aplicarse al componente rack del plano.
 - `public/manus-routes.json` documenta la vista raíz estable.
 

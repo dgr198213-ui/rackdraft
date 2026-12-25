@@ -5,7 +5,7 @@ Aplicación en español para dibujar y documentar sistemas de almacenaje industr
 
 ## Requisitos funcionales
 - Lienzo técnico interactivo con selección y movimiento de componentes.
-- Biblioteca para insertar racks, módulos, pasillos, muelles, protecciones y anotaciones.
+- Herramientas tipadas para insertar racks, pasillos, muelles, protecciones y anotaciones; los pasillos pertenecen a circulación y tienen longitud/ancho, y las notas a anotaciones con identificador/texto editables.
 - Edición de cotas y unidades métricas.
 - Inspector de propiedades con dimensiones, niveles, carga, material, color e identificador.
 - Rejilla configurable, zoom y snap.
@@ -17,7 +17,7 @@ Aplicación en español para dibujar y documentar sistemas de almacenaje industr
 - Panel de ingeniería con parámetros L/H/P/N/M/Q, unidad de carga, equipo de manutención, disposición, KPIs y validaciones orientativas.
 
 ## Criterios derivados del manual adjunto
-- Soporte conceptual para planta, alzado y perfil.
+- Vista en planta y proyecciones esquemáticas distintas de alzado (longitud/altura) y perfil (profundidad/altura); las elevaciones no se presentan como planos CAD a escala normativa.
 - Escala visible 1:100 y referencia a sistema europeo.
 - Representación de pasillos, módulos de paletización, cotas L/D/g/h1, protecciones y palet europeo 1200 × 800 mm.
 - Referencias visibles a EN 15620, EN 15629 y EN 15635.

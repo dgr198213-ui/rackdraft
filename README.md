@@ -6,9 +6,9 @@ RackDraft es una aplicación web en español para dibujar, explorar y documentar
 
 ## Funcionalidades principales
 
-- Lienzo SVG interactivo para trabajar en **planta**, **alzado** y **perfil**.
-- Selección, arrastre, inserción y edición de componentes.
-- Biblioteca de elementos para racks, módulos, pasillos, muelles, protecciones y anotaciones.
+- Lienzo SVG interactivo con vista de **planta** y proyecciones ortogonales esquemáticas de **alzado** y **perfil**.
+- Selección, arrastre, inserción y edición de componentes en planta; las elevaciones permiten inspeccionar, pero no mover ni insertar elementos.
+- Herramientas diferenciadas: **Estantería** crea racks; **Pasillo** crea un elemento de circulación con longitud y ancho propios; **Nota** crea una anotación editable con identificador y texto. También hay muelles y protecciones de ejemplo.
 - Inspector de propiedades con dimensiones, niveles, carga, material, color e identificador.
 - Rejilla configurable, zoom y ajuste a rejilla (*snap*).
 - Capas independientes para estructura, cotas, circulación, seguridad y anotaciones.
@@ -110,15 +110,15 @@ La vista previa vuelve a estar disponible normalmente en `http://localhost:4173/
 
 ### 1. Explorar el plano
 
-Al abrir RackDraft se muestra un plano técnico con escala, rejilla y elementos de ejemplo. Usa los controles de vista para cambiar entre planta, alzado y perfil. El zoom permite trabajar con el conjunto o acercarse a una zona concreta.
+Al abrir RackDraft se muestra un plano técnico con escala, rejilla y elementos de ejemplo. **Planta** muestra la distribución en suelo; **Alzado** representa frontalmente los racks, con longitud y altura; **Perfil** los representa transversalmente, con profundidad y altura. Estas dos elevaciones son proyecciones esquemáticas de referencia, no dibujos CAD a escala ni documentación de fabricación. El zoom permite trabajar con el conjunto o acercarse a una zona concreta.
 
 ### 2. Insertar componentes
 
-Selecciona una herramienta de la biblioteca y haz clic en el lienzo para insertar el elemento en esa posición. Los componentes pueden seleccionarse y arrastrarse. El ajuste a rejilla ayuda a mantener una disposición ordenada; puede desactivarse cuando se necesite una posición libre.
+Selecciona una herramienta y haz clic en el lienzo de **Planta** para colocarla. **Pasillo** crea un elemento en la capa Circulación, con ancho inicial de 3.200 mm y longitud editable. **Nota** crea una anotación en la capa Anotaciones; escribe su texto y código en el inspector. Ambos son elementos propios, no sustitutos de racks, muelles o protecciones. Los componentes pueden seleccionarse y arrastrarse en Planta. El ajuste a rejilla ayuda a mantener una disposición ordenada; puede desactivarse cuando se necesite una posición libre.
 
 ### 3. Editar propiedades
 
-Selecciona un componente para abrir su inspector. Desde ahí puedes revisar o modificar, según el tipo de elemento:
+Selecciona un componente para abrir su inspector. Los campos dependen del tipo de elemento: los racks incluyen dimensiones, niveles y carga; los pasillos, longitud y ancho; las notas, identificador y texto. Según corresponda, también puedes revisar o modificar:
 
 - Identificador y descripción.
 - Longitud, profundidad y altura.
@@ -143,10 +143,10 @@ Activa o desactiva las capas de estructura, circulación, seguridad, cotas y ano
 
 Usa el control de exportación para generar:
 
-- **PDF**: documentación imprimible con plano, escala, cuadro de rotulación, leyenda y BOM.
-- **DXF**: geometría vectorial descargable para continuar el trabajo en CAD. El archivo usa capas como `ESTRUCTURA`, `CIRCULACION` y `SEGURIDAD` e incluye la información de la BOM y referencias del proyecto.
+- **PDF**: documentación imprimible de la vista activa, con cuadro de rotulación, leyenda y BOM.
+- **DXF**: geometría vectorial de la vista activa. Usa capas como `ESTRUCTURA`, `CIRCULACION`, `ANOTACIONES` y `SEGURIDAD`; hay exportaciones separadas para plano y BOM.
 
-Se recomienda comprobar la vista activa, la escala y las capas antes de exportar.
+La BOM se calcula a partir de los racks, muelles y protecciones; pasillos y anotaciones no se cuentan como material de estantería. Solo la Planta declara escala 1:100. Al exportar Alzado o Perfil, la salida indica que se trata de una vista esquemática, sin escala normativa.
 
 ## Estructura del proyecto
 
@@ -165,7 +165,7 @@ rackdraft/
 └── README.md                   # Esta documentación
 ```
 
-La aplicación utiliza Vite como servidor y empaquetador. La interfaz está implementada con JavaScript modular, HTML generado desde la aplicación y CSS, con un lienzo SVG interactivo. El botón **Guardar** o el atajo `Ctrl+S` / `⌘S` guarda los componentes en el almacenamiento local del navegador y los restaura al volver a abrir la aplicación en ese mismo navegador.
+La aplicación utiliza Vite como servidor y empaquetador. La interfaz está implementada con JavaScript modular, HTML generado desde la aplicación y CSS, con un lienzo SVG interactivo. El botón **Guardar** o el atajo `Ctrl+S` / `⌘S` guarda los componentes en el almacenamiento local del navegador y los restaura al volver a abrir la aplicación en ese mismo navegador. **Deshacer** y **Rehacer** (también `Ctrl+Z` / `⌘Z`, `Ctrl+Y` / `⌘Y` y `Ctrl+Shift+Z` / `⌘Shift+Z`) permiten recorrer hasta 50 cambios recientes del plano.
 
 ## Scripts disponibles
 
@@ -225,7 +225,9 @@ RackDraft toma como referencia conceptual el manual técnico incluido durante el
 - EN 15629: especificación de equipos de almacenaje.
 - EN 15635: uso y mantenimiento de equipos de almacenaje.
 
-La versión actual no incluye persistencia de proyectos, autenticación, colaboración multiusuario, conexión con un ERP/WMS ni cálculo estructural firmado. Los datos de ejemplo y las configuraciones del panel son editables, pero deben revisarse antes de utilizarse en una instalación real.
+La versión actual no incluye sincronización de proyectos entre dispositivos, autenticación, colaboración multiusuario, conexión con un ERP/WMS ni cálculo estructural firmado. Los componentes se guardan solo en el almacenamiento local del navegador y pueden perderse al borrar sus datos. Los datos de ejemplo y las configuraciones del panel son editables, pero deben revisarse antes de utilizarse en una instalación real.
+
+Las proyecciones de Alzado y Perfil son representaciones esquemáticas de racks para consulta visual. No modelan todas las piezas, holguras, uniones ni condiciones de implantación y no deben utilizarse como planos de fabricación, montaje o validación estructural.
 
 ## Desarrollo y contribución
 

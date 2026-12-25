@@ -31,6 +31,9 @@ const state = {
   engineering: { systemId: 'convencional', category: 'todos', view: 'triple', params: { L: 2700, H: 7500, P: 1100, N: 4, M: 4, Q: 1000, unit: 'europalet', equip: 'retractil', layout: 'doble' }, layers: { steel: true, dims: true, loads: true, equip: true, safety: true, grid: true } },
 };
 
+const history = { undo: [], redo: [], limit: 50 };
+let propertyEditSnapshot = null;
+
 const app = document.querySelector('#app');
 app.innerHTML = `
   <div class="app-shell">
@@ -146,7 +149,7 @@ function loadSavedProject() {
 
     const components = JSON.parse(saved);
     const validLayers = new Set(Object.keys(layerNames));
-    const validTypes = new Set(['rack', 'dock', 'guard']);
+    const validTypes = new Set(['rack', 'dock', 'guard', 'aisle', 'annotation']);
     if (!Array.isArray(components) || components.some(c =>
       !c || typeof c !== 'object' ||
       typeof c.id !== 'string' || !/^[\w-]{1,80}$/.test(c.id) ||
@@ -183,12 +186,61 @@ function saveProject() {
   }
 }
 
+function snapshotComponents() {
+  return JSON.stringify(state.components);
+}
+
+function updateHistoryButtons() {
+  const undoButton = document.querySelector('[data-action="undo"]');
+  const redoButton = document.querySelector('[data-action="redo"]');
+  if (undoButton) undoButton.disabled = history.undo.length === 0;
+  if (redoButton) redoButton.disabled = history.redo.length === 0;
+}
+
+function recordHistory(snapshot = snapshotComponents()) {
+  history.undo.push(snapshot);
+  if (history.undo.length > history.limit) history.undo.shift();
+  history.redo.length = 0;
+  updateHistoryButtons();
+}
+
+function updateComponentCount() {
+  const count = state.components.length;
+  document.querySelector('#element-count').textContent = `${count} ${count === 1 ? 'componente' : 'componentes'}`;
+}
+
+function restoreComponents(snapshot) {
+  state.components = JSON.parse(snapshot);
+  if (!state.components.some(c => c.id === state.selectedId)) {
+    state.selectedId = state.components[0]?.id ?? null;
+  }
+  renderComponents();
+  if (state.selectedId) selectComponent(state.selectedId);
+  updateComponentCount();
+}
+
+function undo() {
+  if (!history.undo.length) return;
+  history.redo.push(snapshotComponents());
+  restoreComponents(history.undo.pop());
+  updateHistoryButtons();
+  showToast('Último cambio deshecho');
+}
+
+function redo() {
+  if (!history.redo.length) return;
+  history.undo.push(snapshotComponents());
+  restoreComponents(history.redo.pop());
+  updateHistoryButtons();
+  showToast('Cambio rehecho');
+}
+
 function componentDimensions(c) {
   const loadMatch = String(c.load ?? '').match(/[×x]\s*([\d.,]+)/i);
   const parsedLoad = loadMatch ? Number(loadMatch[1].replace(/\./g, '').replace(',', '.')) : 0;
   return {
     lengthMm: Number.isFinite(Number(c.lengthMm)) ? Number(c.lengthMm) : Math.round(c.w * 9),
-    depthMm: Number.isFinite(Number(c.depthMm)) ? Number(c.depthMm) : Math.round(c.h / planUnitsPerMm.depth),
+    depthMm: c.type === 'aisle' && Number.isFinite(Number(c.aisleWidthMm)) ? Number(c.aisleWidthMm) : Number.isFinite(Number(c.depthMm)) ? Number(c.depthMm) : Math.round(c.h / planUnitsPerMm.depth),
     heightMm: Number.isFinite(Number(c.heightMm)) ? Number(c.heightMm) : (c.type === 'rack' ? 4200 : Math.round(c.h * 12.8)),
     loadPerLevelKg: Number.isFinite(Number(c.loadPerLevelKg)) ? Number(c.loadPerLevelKg) : parsedLoad,
   };
@@ -218,8 +270,54 @@ function showToast(message) {
 function selected() { return state.components.find(c => c.id === state.selectedId); }
 function esc(text) { return String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch])); }
 
+function componentViewBox(c) {
+  if (state.view === 'Planta') return { x: c.x, y: c.y, w: c.w, h: c.h };
+  if (c.type === 'aisle') {
+    const dimensions = componentDimensions(c);
+    const spanMm = state.view === 'Alzado' ? dimensions.lengthMm : dimensions.depthMm;
+    const maxWidth = state.view === 'Alzado' ? 760 : 400;
+    return { x: c.x, y: 540, w: Math.max(60, Math.min(maxWidth, spanMm / 9)), h: 8 };
+  }
+  if (c.type !== 'rack') return { x: c.x, y: c.y, w: c.w, h: c.h };
+
+  const dimensions = componentDimensions(c);
+  const rows = [...new Set(state.components.filter(item => item.type === 'rack').map(item => item.y))].sort((a, b) => a - b);
+  const row = Math.max(0, rows.indexOf(c.y));
+  const height = Math.max(90, Math.min(250, dimensions.heightMm / 22));
+  const baseY = 305 + row * 235;
+  if (state.view === 'Alzado') {
+    return { x: c.x, y: baseY - height, w: Math.max(90, Math.min(760, dimensions.lengthMm / 9)), h: height };
+  }
+  return { x: c.x, y: baseY - height, w: Math.max(60, Math.min(210, dimensions.depthMm / 9)), h: height };
+}
+
+function rackProjectionMarkup(c, selectedClass) {
+  const d = componentDimensions(c), box = componentViewBox(c), bottom = box.y + box.h;
+  const bays = state.view === 'Perfil' ? 1 : 3;
+  const bayWidth = box.w / bays;
+  const levelY = level => bottom - 9 - (level + 1) * ((box.h - 18) / c.levels);
+  const beams = Array.from({ length: c.levels }, (_, i) => `M${box.x} ${levelY(i)} H${box.x + box.w}`).join(' ');
+  let pallets = '';
+  for (let bay = 0; bay < bays; bay++) {
+    for (let level = 0; level < c.levels; level++) {
+      const inset = Math.max(4, bayWidth * .18);
+      pallets += `<rect class="pallet" x="${box.x + bay * bayWidth + inset}" y="${levelY(level) - 8}" width="${Math.max(4, bayWidth - inset * 2)}" height="8" rx="1"/>`;
+    }
+  }
+  return `<g class="component rack-component projected-rack${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${d.lengthMm} × ${d.depthMm} × ${d.heightMm} mm · ${c.levels} niveles</title><rect class="component-hit" x="${box.x - 8}" y="${box.y - 8}" width="${box.w + 16}" height="${box.h + 16}"/><path class="rack-frame" d="M${box.x} ${bottom} V${box.y} M${box.x + box.w} ${bottom} V${box.y} M${box.x} ${bottom - 8} H${box.x + box.w} ${beams}"/><path class="rack-brace" d="M${box.x + 5} ${box.y + 8} L${box.x + box.w / 2} ${bottom - 8} M${box.x + box.w / 2} ${box.y + 8} L${box.x + box.w - 5} ${bottom - 8}"/>${pallets}<rect class="component-label-bg" x="${box.x + 5}" y="${box.y - 25}" width="116" height="17" rx="2"/><text class="component-label" x="${box.x + 10}" y="${box.y - 13}">${esc(c.code)} · ${state.view.toUpperCase()}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${box.x - 10}" y="${box.y - 10}" width="${box.w + 20}" height="${box.h + 20}"/>` : ''}</g>`;
+}
+
 function componentMarkup(c) {
   const selectedClass = c.id === state.selectedId ? ' selected' : '';
+  if (c.type === 'rack' && state.view !== 'Planta') return rackProjectionMarkup(c, selectedClass);
+  if (c.type === 'aisle') {
+    const box = componentViewBox(c), dimensions = componentDimensions(c), midY = box.y + box.h / 2;
+    return `<g class="component aisle-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${esc(c.label)} · ${dimensions.lengthMm} × ${dimensions.depthMm} mm</title><rect class="component-hit" x="${box.x - 7}" y="${box.y - 7}" width="${box.w + 14}" height="${box.h + 14}"/><rect x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="2" fill="rgba(91,192,190,.11)" stroke="#5bc0be" stroke-width="1.5" stroke-dasharray="6 4"/><path d="M${box.x + 8} ${midY} H${box.x + box.w - 8}" stroke="#5bc0be" stroke-width="1" stroke-dasharray="12 6"/><text x="${box.x + box.w / 2}" y="${midY + 4}" text-anchor="middle" fill="#8bd5d0" font-family="monospace" font-size="10">${esc(c.label.toUpperCase())} · ${dimensions.depthMm.toLocaleString('es-ES')} mm</text><text x="${box.x + 6}" y="${box.y - 6}" fill="#e9b15d" font-family="monospace" font-size="9">${esc(c.code)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${box.x - 3}" y="${box.y - 3}" width="${box.w + 6}" height="${box.h + 6}"/>` : ''}</g>`;
+  }
+  if (c.type === 'annotation') {
+    const box = componentViewBox(c), cx = box.x + 9, cy = box.y + 10;
+    return `<g class="component annotation-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${esc(c.label)}</title><rect class="component-hit" x="${box.x - 8}" y="${box.y - 8}" width="${Math.max(150, box.w + 16)}" height="${Math.max(32, box.h + 16)}"/><circle cx="${cx}" cy="${cy}" r="9" fill="#1b282e" stroke="#f0a34b" stroke-width="1.5"/><text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#f0a34b" font-family="monospace" font-size="9">N</text><path d="M${cx + 9} ${cy} H${box.x + 24}" stroke="#c28d4c" stroke-width="1"/><text x="${box.x + 28}" y="${cy + 4}" fill="#e9b15d" font-family="Inter, sans-serif" font-size="11">${esc(c.label)}</text><text x="${box.x + 28}" y="${cy + 17}" fill="#82969a" font-family="monospace" font-size="8">${esc(c.code)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${box.x - 3}" y="${box.y - 3}" width="${Math.max(155, box.w + 6)}" height="${Math.max(37, box.h + 6)}"/>` : ''}</g>`;
+  }
   if (c.type === 'rack') {
     const dimensions = componentDimensions(c);
     const colW = c.w / 3;
@@ -262,7 +360,13 @@ function selectComponent(id) {
   document.querySelector('#prop-levels').value = c.levels;
   document.querySelector('#prop-height').value = dimensions.heightMm;
   document.querySelector('#prop-load').value = dimensions.loadPerLevelKg;
-  document.querySelector('.selection-symbol').textContent = c.type === 'rack' ? '▤' : c.type === 'dock' ? '⇥' : '▣';
+  const sections = document.querySelectorAll('.inspector-scroll > .form-section');
+  sections[1].hidden = c.type === 'annotation';
+  sections[2].hidden = c.type !== 'rack';
+  document.querySelector('#prop-levels').closest('label').hidden = c.type !== 'rack';
+  document.querySelector('#prop-height').closest('label').hidden = c.type !== 'rack';
+  document.querySelector('#prop-depth').parentElement.firstChild.textContent = c.type === 'aisle' ? 'Ancho del pasillo ' : 'Profundidad D ';
+  document.querySelector('.selection-symbol').textContent = c.type === 'rack' ? '▤' : c.type === 'dock' ? '⇥' : c.type === 'aisle' ? '⇆' : c.type === 'annotation' ? 'T' : '▣';
   renderComponents();
 }
 function startDrag(e) {
@@ -270,10 +374,15 @@ function startDrag(e) {
   const target = e.currentTarget;
   const c = state.components.find(item => item.id === target.dataset.id);
   if (!c) return;
+  if (state.view !== 'Planta') {
+    selectComponent(c.id);
+    showToast('Selecciona el componente; para moverlo, vuelve a Planta.');
+    return;
+  }
   const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
   const matrix = svg.getScreenCTM().inverse(); const local = pt.matrixTransform(matrix);
-  state.dragging = { id: c.id, dx: local.x - c.x, dy: local.y - c.y };
-  target.setPointerCapture(e.pointerId);
+  state.dragging = { id: c.id, dx: local.x - c.x, dy: local.y - c.y, before: snapshotComponents() };
+  svg.setPointerCapture(e.pointerId);
   selectComponent(c.id);
   e.preventDefault();
 }
@@ -290,25 +399,45 @@ svg.addEventListener('pointermove', e => {
 });
 svg.addEventListener('click', e => {
   if (!['rack', 'aisle', 'annotation'].includes(state.activeTool) || e.target.closest('.component')) return;
+  if (state.view !== 'Planta') { showToast('Inserta elementos desde la vista Planta.'); return; }
   const point = svg.createSVGPoint();
   point.x = e.clientX;
   point.y = e.clientY;
   const local = point.matrixTransform(svg.getScreenCTM().inverse());
   addComponent(state.activeTool, { x: local.x, y: local.y });
 });
-window.addEventListener('pointerup', () => { if (state.dragging) { showToast('Posición actualizada en el plano'); state.dragging = null; } });
+window.addEventListener('pointerup', () => {
+  if (!state.dragging) return;
+  const { before } = state.dragging;
+  if (before !== snapshotComponents()) {
+    recordHistory(before);
+    updateComponentCount();
+    showToast('Posición actualizada en el plano');
+  }
+  state.dragging = null;
+});
 
 function addComponent(type, position) {
-  const templates = { rack: { type:'rack', code:`R-${String(state.components.length+1).padStart(2,'0')}`, x:350, y:235, w:260, h:86, lengthMm:2340, depthMm:1100, heightMm:4200, levels:3, loadPerLevelKg:2400, load:'3 × 2.400 kg', color:'#d18a3e', layer:'estructura', label:'Nueva alineación rack' }, aisle: { type:'dock', code:`M-${String(state.components.length+1).padStart(2,'0')}`, x:760, y:245, w:100, h:140, levels:1, load:'Circulación', color:'#5bc0be', layer:'circulacion', label:'Nuevo acceso / muelle' }, annotation: { type:'guard', code:`P-${String(state.components.length+1).padStart(2,'0')}`, x:760, y:430, w:98, h:70, levels:1, load:'Protección', color:'#e0b24d', layer:'seguridad', label:'Nueva protección' } };
+  const templates = {
+    rack: { prefix:'R', type:'rack', x:350, y:235, w:260, h:86, lengthMm:2340, depthMm:1100, heightMm:4200, levels:3, loadPerLevelKg:2400, load:'3 × 2.400 kg', color:'#d18a3e', layer:'estructura', label:'Nueva alineación rack' },
+    aisle: { prefix:'PA', type:'aisle', x:350, y:285, w:420, h:52, lengthMm:3780, depthMm:3200, aisleWidthMm:3200, heightMm:0, levels:1, loadPerLevelKg:0, color:'#5bc0be', layer:'circulacion', label:'Pasillo de maniobra' },
+    annotation: { prefix:'N', type:'annotation', x:760, y:430, w:180, h:32, lengthMm:1620, depthMm:400, heightMm:0, levels:1, loadPerLevelKg:0, color:'#e0b24d', layer:'anotaciones', label:'Nueva nota técnica' },
+  };
   const template = templates[type];
   if (!template) return;
-  const c = { id: `${type}-${Date.now()}`, ...template };
+  const { prefix, ...properties } = template;
+  const nextNumber = state.components.reduce((max, item) => {
+    const match = String(item.code).match(new RegExp(`^${prefix}-(\\d+)$`));
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0) + 1;
+  const c = { id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code: `${prefix}-${String(nextNumber).padStart(2,'0')}`, ...properties };
   if (position) {
     const snap = state.snap ? 5 : 1;
     c.x = Math.max(0, Math.min(1200 - c.w, Math.round((position.x - c.w / 2) / snap) * snap));
     c.y = Math.max(0, Math.min(640 - c.h, Math.round((position.y - c.h / 2) / snap) * snap));
   }
-  state.components.push(c); state.selectedId = c.id; state.activeTool = 'select'; updateToolButtons(); renderComponents(); selectComponent(c.id); showToast(`${c.label} añadido al plano`);
+  recordHistory();
+  state.components.push(c); state.selectedId = c.id; state.activeTool = 'select'; updateToolButtons(); renderComponents(); selectComponent(c.id); updateComponentCount(); showToast(`${c.label} añadido al plano`);
 }
 function updateToolButtons() { document.querySelectorAll('.rail-btn[data-tool]').forEach(btn => btn.classList.toggle('active', btn.dataset.tool === state.activeTool)); }
 function applyProps() {
@@ -322,20 +451,33 @@ function applyProps() {
     heightMm: Number(document.querySelector('#prop-height').value),
     loadPerLevelKg: Number(document.querySelector('#prop-load').value),
   };
+  if (c.type === 'annotation') {
+    c.code = document.querySelector('#prop-code').value.trim() || c.code;
+    c.label = document.querySelector('#prop-label').value.trim() || c.label;
+    selectComponent(c.id);
+    showToast('Nota actualizada');
+    return;
+  }
   if (!Number.isFinite(values.lengthMm) || values.lengthMm < 900 || values.lengthMm > 15000 ||
       !Number.isFinite(values.depthMm) || values.depthMm < 400 || values.depthMm > 10000 ||
-      !Number.isInteger(values.levels) || values.levels < 1 || values.levels > 20 ||
+      (c.type === 'rack' && (!Number.isInteger(values.levels) || values.levels < 1 || values.levels > 20 ||
       !Number.isFinite(values.heightMm) || values.heightMm < 100 || values.heightMm > 35000 ||
-      !Number.isFinite(values.loadPerLevelKg) || values.loadPerLevelKg < 0 || values.loadPerLevelKg > 100000) {
+      !Number.isFinite(values.loadPerLevelKg) || values.loadPerLevelKg < 0 || values.loadPerLevelKg > 100000))) {
     showToast('Revisa las dimensiones, niveles y carga antes de aplicar.');
     return;
   }
 
+  recordHistory();
   c.code = document.querySelector('#prop-code').value.trim() || c.code;
   c.label = document.querySelector('#prop-label').value.trim() || c.label;
   Object.assign(c, values);
   c.w = Math.min(1000, values.lengthMm * planUnitsPerMm.length);
-  c.h = Math.min(500, values.depthMm * planUnitsPerMm.depth);
+  if (c.type === 'aisle') {
+    c.aisleWidthMm = values.depthMm;
+    c.h = Math.max(12, Math.min(180, values.depthMm / 60));
+  } else {
+    c.h = Math.min(500, values.depthMm * planUnitsPerMm.depth);
+  }
   c.x = Math.max(0, Math.min(1200 - c.w, c.x));
   c.y = Math.max(0, Math.min(640 - c.h, c.y));
   if (c.type === 'rack') {
@@ -344,7 +486,29 @@ function applyProps() {
   selectComponent(c.id);
   showToast('Propiedades aplicadas');
 }
-function updateView(view) { state.view = view; document.querySelectorAll('.view-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view)); document.querySelector('.zone-labels text').textContent = view === 'Planta' ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL' : `${view.toUpperCase()} · ALINEACIÓN R-01`; showToast(`Vista ${view.toLowerCase()} activa`); }
+function updateView(view) {
+  state.view = view;
+  svg.dataset.view = view;
+  document.querySelectorAll('.view-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.view === view));
+  document.querySelector('.zone-labels text').textContent = view === 'Planta'
+    ? 'ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL'
+    : view === 'Alzado' ? 'ALZADO FRONTAL · ELEVACIÓN ESQUEMÁTICA' : 'PERFIL · SECCIÓN TRANSVERSAL ESQUEMÁTICA';
+  document.querySelector('.zone-labels text:nth-child(2)').textContent = view === 'Planta' ? 'E. 1:100' : 'VISTA ORTOGONAL';
+  document.querySelector('#aisles-layer').style.display = view === 'Planta' ? '' : 'none';
+  document.querySelector('#dimensions-layer').style.display = view === 'Planta' ? '' : 'none';
+  document.querySelector('#annotations-layer').style.display = view === 'Planta' ? '' : 'none';
+  document.querySelector('.building-outline').style.display = view === 'Planta' ? '' : 'none';
+  document.querySelector('.axis-labels').style.display = view === 'Planta' ? '' : 'none';
+  document.querySelectorAll('.coordinate-ruler').forEach(ruler => { ruler.style.display = view === 'Planta' ? '' : 'none'; });
+  document.querySelector('.zone-labels text:nth-child(3)').textContent = view === 'Planta'
+    ? 'Losa de hormigón · tolerancia general ± 3 mm'
+    : 'Representación conceptual · sin escala de fabricación';
+  document.querySelector('.canvas-hint').textContent = view === 'Planta'
+    ? 'Selecciona un elemento o elige una herramienta para empezar · ⌘ S guardar'
+    : 'Proyección esquemática · selecciona para inspeccionar · vuelve a Planta para mover';
+  renderComponents();
+  showToast(`Vista ${view.toLowerCase()} activa`);
+}
 
 
 function currentEngineeringSystem() { return engineeringCatalog.find(s => s.id === state.engineering.systemId) || engineeringCatalog[0]; }
@@ -377,7 +541,7 @@ function renderEngineeringPanel() {
 function openEngineering(){renderEngineeringPanel();document.querySelector('#engineeringModal').classList.remove('hidden');}
 function selectEngineeringSystem(id){const sys=engineeringCatalog.find(s=>s.id===id);if(!sys)return;state.engineering.systemId=id;state.engineering.params={...sys.defaults};renderEngineeringPanel();showToast(`${sys.name} cargado en el panel de ingeniería`);}
 function applyEngineeringPreset(index){const sys=currentEngineeringSystem();if(sys.presets[index]){state.engineering.params={...sys.presets[index][1]};renderEngineeringPanel();showToast(`Escenario ${sys.presets[index][0]} aplicado`);}}
-function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){rack.lengthMm=m.p.L;rack.depthMm=m.p.P;rack.heightMm=m.p.H;rack.loadPerLevelKg=m.p.Q;rack.w=Math.min(1000,m.p.L*planUnitsPerMm.length);rack.h=Math.min(500,m.p.P*planUnitsPerMm.depth);rack.levels=Math.min(20,m.p.N);rack.load=`${rack.levels} × ${rack.loadPerLevelKg.toLocaleString('es-ES')} kg`;rack.x=Math.max(0,Math.min(1200-rack.w,rack.x));rack.y=Math.max(0,Math.min(640-rack.h,rack.y));renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} · E. 1:100`;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
+function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){recordHistory();rack.lengthMm=m.p.L;rack.depthMm=m.p.P;rack.heightMm=m.p.H;rack.loadPerLevelKg=m.p.Q;rack.w=Math.min(1000,m.p.L*planUnitsPerMm.length);rack.h=Math.min(500,m.p.P*planUnitsPerMm.depth);rack.levels=Math.min(20,m.p.N);rack.load=`${rack.levels} × ${rack.loadPerLevelKg.toLocaleString('es-ES')} kg`;rack.x=Math.max(0,Math.min(1200-rack.w,rack.x));rack.y=Math.max(0,Math.min(640-rack.h,rack.y));renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} · E. 1:100`;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
 function bomRows() {
   const racks = state.components.filter(c => c.type === 'rack');
   const rackCount = racks.length;
@@ -393,7 +557,7 @@ function bomRows() {
     { mark: 6, code: 'APR-06', description: 'Placa base de nivelación', material: 'Acero S235 JR', unit: 'ud', quantity: rackCount * 2, spec: '150 × 120 × 6 mm', finish: 'Galvanizado en caliente', refs },
     { mark: 7, code: 'APR-07', description: 'Anclaje estructural a losa', material: 'Acero de expansión M12 / M16', unit: 'ud', quantity: rackCount * 4, spec: 'Longitud según cálculo de losa', finish: 'Cincado', refs },
   ];
-  const extras = state.components.filter(c => c.type !== 'rack');
+  const extras = state.components.filter(c => c.type === 'dock' || c.type === 'guard');
   const extraGroups = new Map();
   extras.forEach(c => {
     const key = c.type;
@@ -411,20 +575,38 @@ function dxfLine(parts, layer, x1, y1, x2, y2) { parts.push('0','LINE','8',layer
 function dxfRect(parts, layer, x, y, w, h) { dxfLine(parts,layer,x,y,x+w,y); dxfLine(parts,layer,x+w,y,x+w,y+h); dxfLine(parts,layer,x+w,y+h,x,y+h); dxfLine(parts,layer,x,y+h,x,y); }
 function buildPlanDxf() {
   const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
-  dxfRect(parts,'NAVE',70,72,1060,500); dxfText(parts,92,590,'RACKDRAFT · CENTRO LOGISTICO NORTE · PLANTA · E 1:100',3);
+  dxfRect(parts,'NAVE',70,72,1060,500);
+  dxfText(parts,92,590,`RACKDRAFT · CENTRO LOGISTICO NORTE · ${state.view.toUpperCase()} · ${state.view === 'Planta' ? 'E 1:100' : 'VISTA ESQUEMATICA'}`,3);
   state.components.forEach(c => {
-    const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'dock' ? 'CIRCULACION' : 'SEGURIDAD';
-    dxfRect(parts,layer,c.x,c.y,c.w,c.h);
-    dxfText(parts,c.x+8,c.y+c.h+10,`${c.code} ${c.label}`,2.5);
+    const box = componentViewBox(c);
+    const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'aisle' || c.type === 'dock' ? 'CIRCULACION' : c.type === 'annotation' ? 'ANOTACIONES' : 'SEGURIDAD';
+    if (c.type === 'annotation') {
+      dxfText(parts,box.x,box.y,`${c.code} ${c.label}`,2.5);
+      return;
+    }
+    dxfRect(parts,layer,box.x,box.y,box.w,box.h);
+    dxfText(parts,box.x+8,box.y+box.h+10,`${c.code} ${c.label}`,2.5);
+    if (c.type === 'aisle') {
+      dxfText(parts,box.x+8,box.y+box.h/2,`ANCHO ${componentDimensions(c).depthMm} mm`,2);
+    }
     if (c.type === 'rack') {
       const dimensions = componentDimensions(c);
-      dxfText(parts,c.x+8,c.y+c.h+4,`L ${dimensions.lengthMm} D ${dimensions.depthMm} H ${dimensions.heightMm} mm · N ${c.levels} · Q ${dimensions.loadPerLevelKg} kg/nivel`,2);
-      for (let i=1;i<3;i++) dxfLine(parts,layer,c.x+(c.w/3)*i,c.y,c.x+(c.w/3)*i,c.y+c.h);
-      dxfLine(parts,layer,c.x,c.y+c.h/3,c.x+c.w,c.y+c.h/3);
-      dxfLine(parts,layer,c.x,c.y+(c.h/3)*2,c.x+c.w,c.y+(c.h/3)*2);
+      dxfText(parts,box.x+8,box.y+box.h+4,`${state.view === 'Perfil' ? 'D' : 'L'} ${state.view === 'Perfil' ? dimensions.depthMm : dimensions.lengthMm} · H ${dimensions.heightMm} mm · N ${c.levels}`,2);
+      const levels = Math.max(1, Number(c.levels) || 1);
+      for (let i=1;i<=levels;i++) {
+        const y = box.y + box.h - 8 - i * ((box.h - 16) / levels);
+        dxfLine(parts,layer,box.x,y,box.x+box.w,y);
+      }
+      if (state.view === 'Planta') {
+        for (let i=1;i<3;i++) dxfLine(parts,layer,box.x+(box.w/3)*i,box.y,box.x+(box.w/3)*i,box.y+box.h);
+      }
     }
   });
-  dxfText(parts,370,510,'L = 2.700 mm',2.5); dxfText(parts,600,315,'g = 3.200 mm',2.5); dxfText(parts,985,230,'D = 1.100 mm',2.5); parts.push('0','ENDSEC','0','EOF'); return parts.join('\n')+'\n';
+  if (state.view === 'Planta') {
+    dxfText(parts,370,510,'L = 2.700 mm',2.5); dxfText(parts,600,315,'g = 3.200 mm',2.5); dxfText(parts,985,230,'D = 1.100 mm',2.5);
+  }
+  parts.push('0','ENDSEC','0','EOF');
+  return parts.join('\n')+'\n';
 }
 function displayQuantity(row) { return row.quantityLabel || String(row.quantity); }
 function buildBomDxf() {
@@ -447,7 +629,7 @@ function buildBomDxf() {
 }
 function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Escala 1:100 · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
-function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); openPrintDocument('RackDraft · Plano técnico', `<h1>Plano técnico · Centro logístico Norte</h1><p><b>Planta de almacenaje · Fase 02</b><br><small>Escala 1:100 · Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
+function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); const viewTitle = state.view === 'Planta' ? 'Planta de almacenaje' : state.view === 'Alzado' ? 'Alzado frontal esquemático' : 'Perfil transversal esquemático'; openPrintDocument(`RackDraft · ${viewTitle}`, `<h1>${viewTitle} · Centro logístico Norte</h1><p><b>Fase 02</b><br><small>${state.view === 'Planta' ? 'Escala 1:100 · ' : ''}Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
 function rackConfigurationRows() {
   return state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
@@ -484,12 +666,14 @@ document.addEventListener('click', e => {
   if (action === 'snap') { state.snap = !state.snap; actionEl.classList.toggle('active', state.snap); showToast(state.snap ? 'Snap de 50 mm activo' : 'Snap desactivado'); }
   if (action === 'zoom-in' || action === 'zoom-out') { state.zoom = Math.max(50, Math.min(150, state.zoom + (action === 'zoom-in' ? 10 : -10))); document.querySelector('.zoom-value').textContent = `${state.zoom}%`; svg.style.transform = `scale(${state.zoom/100})`; showToast(`Zoom ${state.zoom}%`); }
   if (action === 'fit') { state.zoom = 100; svg.style.transform = 'scale(1)'; document.querySelector('.zoom-value').textContent = '100%'; showToast('Plano ajustado a la vista'); }
+  if (action === 'undo') undo();
+  if (action === 'redo') redo();
   if (action === 'engineering') openEngineering();
   if (action === 'close-engineering') document.querySelector('#engineeringModal').classList.add('hidden');
   if (action === 'apply-engineering') applyEngineeringToPlan();
   if (action === 'layers') { document.querySelector('#layersPanel').classList.toggle('hidden'); }
   if (action === 'apply') applyProps();
-  if (action === 'delete') { const index = state.components.findIndex(c => c.id === state.selectedId); if (index >= 0) { const removed = state.components.splice(index,1)[0]; state.selectedId = state.components[0]?.id; renderComponents(); if (state.selectedId) selectComponent(state.selectedId); showToast(`${removed.code} eliminado`); } }
+  if (action === 'delete') { const index = state.components.findIndex(c => c.id === state.selectedId); if (index >= 0) { recordHistory(); const removed = state.components.splice(index,1)[0]; state.selectedId = state.components[0]?.id ?? null; renderComponents(); if (state.selectedId) selectComponent(state.selectedId); updateComponentCount(); showToast(`${removed.code} eliminado`); } }
   if (action === 'save') saveProject();
   if (action === 'export') openExportModal();
   if (action === 'close-export') document.querySelector('#exportModal').classList.add('hidden');
@@ -499,15 +683,44 @@ document.addEventListener('click', e => {
   if (action === 'export-bom-dxf') { downloadFile('rackdraft-bom.dxf', buildBomDxf(), 'application/dxf'); showToast('BOM DXF descargada'); }
   if (action === 'print') { showToast('Preparando documentación imprimible…'); setTimeout(() => window.print(), 400); }
   if (action === 'legend') { showToast('Leyenda: 4 racks · 1 muelle · 1 protección'); }
-  if (action === 'help') { showToast('Atajos: V selección · D cota · N nota · ⌘S guardar'); }
+  if (action === 'help') { showToast('Atajos: V selección · D cota · N nota · ⌘S guardar · ⌘Z deshacer · ⇧⌘Z rehacer'); }
 });
 
-document.querySelector('#prop-code').addEventListener('input', e => { const c=selected(); if (c) c.code=e.target.value; renderComponents(); });
-document.querySelector('#prop-label').addEventListener('input', e => { const c=selected(); if (c) c.label=e.target.value; document.querySelector('#selected-name').textContent=e.target.value; renderComponents(); });
+document.addEventListener('focusin', e => {
+  if (e.target.matches('#prop-code, #prop-label')) propertyEditSnapshot = snapshotComponents();
+});
+document.addEventListener('input', e => {
+  const c = selected();
+  if (!c) return;
+  if (e.target.matches('#prop-code')) c.code = e.target.value;
+  if (e.target.matches('#prop-label')) {
+    c.label = e.target.value;
+    document.querySelector('#selected-name').textContent = e.target.value;
+  }
+  if (e.target.matches('#prop-code, #prop-label')) renderComponents();
+});
+document.addEventListener('focusout', e => {
+  if (!e.target.matches('#prop-code, #prop-label') || !propertyEditSnapshot) return;
+  if (propertyEditSnapshot !== snapshotComponents()) recordHistory(propertyEditSnapshot);
+  propertyEditSnapshot = null;
+});
 document.addEventListener('input', e => { const key=e.target.dataset.engParam; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:Number(e.target.value); } });
 document.addEventListener('change', e => { const key=e.target.dataset.engParam; const layer=e.target.dataset.engLayer; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:Number(e.target.value); renderEngineeringPanel(); } if(layer){ state.engineering.layers[layer]=e.target.checked; } });
 
-document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='s') { e.preventDefault(); saveProject(); } if (e.key.toLowerCase()==='v') { state.activeTool='select'; updateToolButtons(); } if (e.key.toLowerCase()==='d') { state.activeTool='dimension'; updateToolButtons(); showToast('Herramienta de cota activa'); } if (e.key.toLowerCase()==='n') { state.activeTool='annotation'; updateToolButtons(); showToast('Haz clic en el plano para colocar una nota'); } });
+document.addEventListener('keydown', e => {
+  const editing = e.target.matches('input, textarea, select, [contenteditable="true"]');
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !editing) {
+    e.preventDefault();
+    if (e.shiftKey) redo(); else undo();
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y' && !editing) { e.preventDefault(); redo(); return; }
+  if (editing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'v') { state.activeTool='select'; updateToolButtons(); }
+  if (e.key.toLowerCase() === 'd') { state.activeTool='dimension'; updateToolButtons(); showToast('Herramienta de cota activa'); }
+  if (e.key.toLowerCase() === 'n') { state.activeTool='annotation'; updateToolButtons(); showToast('Haz clic en el plano para colocar una nota'); }
+});
 
 loadSavedProject();
-renderComponents(); selectComponent(state.selectedId);
+renderComponents(); selectComponent(state.selectedId); updateComponentCount(); updateHistoryButtons();
