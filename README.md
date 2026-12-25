@@ -114,7 +114,7 @@ Al abrir RackDraft se muestra un plano técnico con escala, rejilla y elementos 
 
 ### 2. Insertar componentes
 
-Selecciona una herramienta de la biblioteca y haz clic en el lienzo para insertar el elemento. Los componentes pueden seleccionarse y arrastrarse. El ajuste a rejilla ayuda a mantener una disposición ordenada; puede desactivarse cuando se necesite una posición libre.
+Selecciona una herramienta de la biblioteca y haz clic en el lienzo para insertar el elemento en esa posición. Los componentes pueden seleccionarse y arrastrarse. El ajuste a rejilla ayuda a mantener una disposición ordenada; puede desactivarse cuando se necesite una posición libre.
 
 ### 3. Editar propiedades
 
@@ -165,7 +165,7 @@ rackdraft/
 └── README.md                   # Esta documentación
 ```
 
-La aplicación utiliza Vite como servidor y empaquetador. La interfaz está implementada con JavaScript modular, HTML generado desde la aplicación, CSS y un lienzo SVG interactivo. El estado se mantiene en memoria durante la sesión actual.
+La aplicación utiliza Vite como servidor y empaquetador. La interfaz está implementada con JavaScript modular, HTML generado desde la aplicación y CSS, con un lienzo SVG interactivo. El botón **Guardar** o el atajo `Ctrl+S` / `⌘S` guarda los componentes en el almacenamiento local del navegador y los restaura al volver a abrir la aplicación en ese mismo navegador.
 
 ## Scripts disponibles
 

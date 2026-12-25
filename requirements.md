@@ -24,4 +24,4 @@ Aplicación en español para dibujar y documentar sistemas de almacenaje industr
 - Cuadro de rotulación con instalación, fecha, escala y tolerancia.
 
 ## Primera entrega
-Se implementa una vista de plano funcional, con datos de ejemplo editables, controles de herramienta y propiedades, junto con un panel de ingeniería de escenarios. La persistencia, colaboración multiusuario y cálculo estructural firmado no forman parte de esta primera entrega; las validaciones del panel son orientativas.
+Se implementa una vista de plano funcional, con datos de ejemplo editables, controles de herramienta y propiedades, junto con un panel de ingeniería de escenarios. La persistencia remota, la colaboración multiusuario y el cálculo estructural firmado no forman parte de esta primera entrega. El botón Guardar conserva los componentes en el almacenamiento local del navegador; las validaciones del panel son orientativas.
