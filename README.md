@@ -86,7 +86,7 @@ La aplicación estará disponible en:
 http://localhost:3000/
 ```
 
-El servidor está configurado para escuchar en todas las interfaces (`0.0.0.0`), por lo que también puede abrirse desde otro dispositivo de la misma red usando la dirección IP del equipo.
+El servidor solo escucha en `localhost`. Para probar desde otro dispositivo de una red de confianza: `pnpm dev --host`.
 
 ## Compilación y vista previa de producción
 
