@@ -2,7 +2,7 @@ import { unitsAcross, levelLoadKg } from './core/rules';
 import { PX_PER_MM, rowLengthMm, rowDepthMm } from './core/model';
 import { totalQuantities } from './core/bom';
 import { parseCatalog, bracingTotals } from './core/catalog';
-import { parseProject, serialize } from './core/project';
+import { parseProject, serialize, cleanText, DEFAULT_NAME } from './core/project';
 import './style.css';
 
 const svgNS = 'http://www.w3.org/2000/svg';
@@ -25,6 +25,9 @@ const layerNames = {
   anotaciones: 'Anotaciones',
 };
 
+let projectName = DEFAULT_NAME;
+let lastSaved = '';
+let autosaveEnabled = true;
 const state = {
   activeTool: 'select',
   selectedId: 'rack-a',
@@ -58,7 +61,7 @@ app.innerHTML = `
         <div class="brand-mark"><span>R</span><i></i><span>D</span></div>
         <div><div class="brand-name">Rack<span>Draft</span></div><div class="brand-sub">almacenaje / ingeniería</div></div>
       </div>
-      <div class="project-meta"><span class="status-dot"></span><span>PROYECTO ACTIVO</span><strong>Centro logístico Norte · Fase 02</strong><small>Actualizado hace 4 min</small></div>
+      <div class="project-meta"><span class="status-dot"></span><span>PROYECTO ACTIVO</span><input id="projectName" class="project-name" aria-label="Nombre del proyecto" maxlength="120" /><small id="saveStatus">Sin cambios</small></div>
       <div class="top-actions"><button class="icon-btn" data-action="undo" title="Deshacer">↶</button><button class="icon-btn" data-action="redo" title="Rehacer">↷</button><span class="divider"></span><button class="top-btn" data-action="save"><span class="save-glyph">▣</span> Guardar</button><button class="top-btn primary" data-action="export">Exportar <span>↗</span></button><div class="avatar">DG</div></div>
     </header>
     <div class="workspace">
@@ -125,6 +128,7 @@ app.innerHTML = `
         <div class="export-section-title">PLANO TÉCNICO</div>
         <div class="export-options"><button class="export-option" data-action="export-plan-pdf"><span class="file-icon pdf">PDF</span><span><strong>Plano completo</strong><small>Imprimir / guardar como PDF</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-plan-dxf"><span class="file-icon dxf">DXF</span><span><strong>Plano CAD</strong><small>Geometría compatible con AutoCAD</small></span><span class="arrow">↓</span></button></div>
         <div class="export-section-title">LISTA DE MATERIALES · BOM</div>
+        <div class="catalog-load"><button type="button" data-action="export-project">Descargar copia del proyecto</button> <label>Abrir copia <input type="file" id="projectFile" accept="application/json,.json" /></label></div>
         <label class="catalog-load">Catálogo del fabricante (archivo local) <input type="file" id="catalogFile" accept="application/json,.json" /></label>
         <div class="bom-preview" id="bomPreview"></div>
         <div class="export-options"><button class="export-option" data-action="export-bom-pdf"><span class="file-icon pdf">PDF</span><span><strong>Lista de materiales</strong><small>Cuadro BOM con cantidades y especificaciones</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-bom-dxf"><span class="file-icon dxf">DXF</span><span><strong>BOM anotada</strong><small>Tabla técnica como entidades TEXT</small></span><span class="arrow">↓</span></button></div>
@@ -157,22 +161,60 @@ function loadSavedProject() {
   try {
     const saved = localStorage.getItem('rackdraft-project-v2') ?? localStorage.getItem('rackdraft-project');
     if (!saved) return;
-    const { components, migrated } = parseProject(saved);
+    const { components, migrated, name } = parseProject(saved);
+    projectName = name;
     state.components = components.map(sizeItem);
     state.selectedId = state.components[0]?.id;
     if (migrated) setTimeout(() => showToast('Proyecto antiguo convertido: revisa módulos y carga de cada fila'), 300);
   } catch (error) {
+    autosaveEnabled = false; // no sobrescribir un guardado que no se ha podido leer
     setTimeout(() => showToast(`No se pudo cargar el proyecto guardado: ${error.message}`), 300);
   }
 }
 
-function saveProject() {
+function saveProject(silent = false) {
   try {
-    localStorage.setItem('rackdraft-project-v2', serialize(state.components));
-    showToast('Proyecto guardado localmente');
+    const text = serialize(state.components, projectName);
+    localStorage.setItem('rackdraft-project-v2', text);
+    lastSaved = text;
+    autosaveEnabled = true;
+    document.querySelector('#saveStatus').textContent = `Guardado a las ${new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+    if (silent !== true) showToast('Proyecto guardado localmente');
   } catch (error) {
     showToast(`No se pudo guardar el proyecto: ${error.message}`);
   }
+}
+
+function autosave() {
+  if (autosaveEnabled && !state.dragging && serialize(state.components, projectName) !== lastSaved) saveProject(true);
+}
+
+function exportProjectFile() {
+  const slug = projectName.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'proyecto';
+  downloadFile(`${slug}.rackdraft.json`, serialize(state.components, projectName), 'application/json');
+  showToast('Copia del proyecto descargada');
+}
+
+async function importProjectFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const { components, name } = parseProject(await file.text());
+    recordHistory();
+    projectName = name;
+    document.querySelector('#projectName').value = name;
+    state.components = components.map(sizeItem);
+    state.selectedId = state.components[0]?.id ?? null;
+    renderComponents();
+    selectComponent(state.selectedId);
+    updateComponentCount();
+    refreshExportModal();
+    autosaveEnabled = true;
+    showToast(`Proyecto abierto: ${name}`);
+  } catch (error) {
+    showToast(`No se pudo abrir el archivo: ${error.message}`);
+  }
+  input.value = '';
 }
 
 function snapshotComponents() {
@@ -335,7 +377,14 @@ function renderDimension() {
   const y = c.y - 36, end = c.x + c.w;
   layer.innerHTML = `<g class="dimension-line"><path d="M${c.x} ${y - 8} V${c.y} M${end} ${y - 8} V${c.y} M${c.x} ${y} H${end}"/><text x="${c.x + c.w / 2}" y="${y - 6}" text-anchor="middle">${c.bays} × ${c.lengthMm} · total ${Math.round(c.w / PX_PER_MM)} mm · fondo ${Math.round(c.h / PX_PER_MM)} mm</text></g>`;
 }
+function fitCanvas() {
+  if (state.dragging) return; // cambiar el viewBox durante el arrastre desplazaría la pieza
+  const right = Math.max(1200, ...state.components.map(c => c.x + c.w + 60));
+  const bottom = Math.max(640, ...state.components.map(c => c.y + c.h + 60));
+  document.querySelector('#drawingCanvas').setAttribute('viewBox', state.view === 'Planta' ? `0 0 ${right} ${bottom}` : '0 0 1200 640');
+}
 function renderComponents() {
+  fitCanvas();
   renderDimension();
   componentsLayer.innerHTML = state.components.filter(c => c.layer === state.activeLayer || c.id === state.selectedId || state.activeLayer === 'estructura').map(componentMarkup).join('');
   componentsLayer.querySelectorAll('.component').forEach(el => {
@@ -415,6 +464,7 @@ window.addEventListener('pointerup', () => {
     showToast('Posición actualizada en el plano');
   }
   state.dragging = null;
+  fitCanvas();
 });
 
 function addComponent(type, position) {
@@ -668,7 +718,7 @@ function buildBomDxf() {
 }
 function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Sistema europeo · Sin escala de impresión · Referencias EN 15620 / EN 15629 / EN 15635</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
-function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); const viewTitle = state.view === 'Planta' ? 'Planta de almacenaje' : state.view === 'Alzado' ? 'Alzado frontal esquemático' : 'Perfil transversal esquemático'; openPrintDocument(`RackDraft · ${viewTitle}`, `<h1>${viewTitle} · Centro logístico Norte</h1><p><b>${BOM_WARNING}</b></p><p><b>Fase 02</b><br><small>Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
+function planPdf() { const svgCopy = document.querySelector('#drawingCanvas').cloneNode(true); svgCopy.querySelector('#components-layer')?.removeAttribute('id'); const viewTitle = state.view === 'Planta' ? 'Planta de almacenaje' : state.view === 'Alzado' ? 'Alzado frontal esquemático' : 'Perfil transversal esquemático'; openPrintDocument(`RackDraft · ${viewTitle}`, `<h1>${viewTitle} · ${esc(projectName)}</h1><p><b>${BOM_WARNING}</b></p><p><small>Tolerancia general ±3 mm · Sistema europeo, primer diedro</small></p><div style="border:1px solid #9aa8a8;padding:10px">${svgCopy.outerHTML.replace('<svg','<svg style="width:100%;height:auto"')}</div>`); }
 function rackConfigurationRows() {
   return state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
@@ -678,7 +728,7 @@ function rackConfigurationRows() {
 function bomPdf() {
   const configurations = rackConfigurationRows() || '<tr><td colspan="4">No hay racks en el plano.</td></tr>';
   const rows = bomRows().map(row => `<tr><td>${row.mark}</td><td>${row.code}</td><td>${row.description}</td><td>${row.material}</td><td>${displayQuantity(row)}</td><td>${row.unit}</td><td>${row.spec}</td><td>${row.finish}</td></tr>`).join('');
-  openPrintDocument('RackDraft · BOM', `<h1>Lista de materiales · BOM</h1><p><b>${BOM_WARNING}</b></p><p><b>Centro logístico Norte · Fase 02</b><br><small>Despiece normalizado · orden ascendente de marca</small></p><h2>Configuración de racks</h2><table><thead><tr><th>Elemento</th><th>L × D × H</th><th>Niveles</th><th>Carga por nivel</th></tr></thead><tbody>${configurations}</tbody></table><h2>Despiece de materiales</h2><table><thead><tr><th>Marca</th><th>Código</th><th>Denominación</th><th>Material / calidad</th><th>Cant.</th><th>Ud.</th><th>Dimensión / perfil</th><th>Acabado</th></tr></thead><tbody>${rows}</tbody></table>`);
+  openPrintDocument('RackDraft · BOM', `<h1>Lista de materiales · BOM</h1><p><b>${BOM_WARNING}</b></p><p><b>${esc(projectName)}</b><br><small>Despiece normalizado · orden ascendente de marca</small></p><h2>Configuración de racks</h2><table><thead><tr><th>Elemento</th><th>L × D × H</th><th>Niveles</th><th>Carga por nivel</th></tr></thead><tbody>${configurations}</tbody></table><h2>Despiece de materiales</h2><table><thead><tr><th>Marca</th><th>Código</th><th>Denominación</th><th>Material / calidad</th><th>Cant.</th><th>Ud.</th><th>Dimensión / perfil</th><th>Acabado</th></tr></thead><tbody>${rows}</tbody></table>`);
 }
 function refreshExportModal() {
   const rows = bomRows();
@@ -719,6 +769,7 @@ document.addEventListener('click', e => {
   if (action === 'export-plan-pdf') { document.querySelector('#exportModal').classList.add('hidden'); planPdf(); }
   if (action === 'export-plan-dxf') { downloadFile('rackdraft-plano.dxf', buildPlanDxf(), 'application/dxf'); showToast('Plano DXF descargado'); }
   if (action === 'export-bom-pdf') { document.querySelector('#exportModal').classList.add('hidden'); bomPdf(); }
+  if (action === 'export-project') exportProjectFile();
   if (action === 'export-bom-dxf') { downloadFile('rackdraft-bom.dxf', buildBomDxf(), 'application/dxf'); showToast('BOM DXF descargada'); }
   if (action === 'print') { showToast('Preparando documentación imprimible…'); setTimeout(() => window.print(), 400); }
   if (action === 'legend') { showToast('Leyenda: 4 racks · 1 muelle · 1 protección'); }
@@ -762,9 +813,21 @@ document.addEventListener('keydown', e => {
 });
 
 document.querySelector('#catalogFile').addEventListener('change', event => loadCatalogFile(event.target));
+document.querySelector('#projectFile').addEventListener('change', event => importProjectFile(event.target));
+document.querySelector('#projectName').addEventListener('change', event => {
+  projectName = cleanText(event.target.value.trim()) || DEFAULT_NAME;
+  event.target.value = projectName;
+  autosave();
+});
 state.components.forEach(sizeItem);
 loadSavedProject();
+document.querySelector('#projectName').value = projectName;
 renderComponents();
 selectComponent(state.selectedId);
 updateComponentCount();
 renderComponents(); selectComponent(state.selectedId); updateComponentCount(); updateHistoryButtons();
+
+// Autoguardado: solo escribe cuando algo cambia después de abrir.
+lastSaved = serialize(state.components, projectName);
+setInterval(autosave, 1500);
+window.addEventListener('pagehide', autosave);

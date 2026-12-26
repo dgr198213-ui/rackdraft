@@ -50,3 +50,13 @@ describe('proyecto', () => {
     expect(() => parseProject('{"schemaVersion":2,"components":[{}]}')).toThrow();
   });
 });
+
+describe('archivo de proyecto', () => {
+  const item = { id: 'rack-a', type: 'rack', layer: 'estructura', code: '<img src=x>', label: 'a"b', color: 'url(x)', levels: 3, xMm: 0, yMm: 0, w: 1, h: 1, bays: 2, lengthMm: 2700, depthMm: 1100 };
+  test('conserva el nombre y neutraliza marcado', () => {
+    const out = parseProject(JSON.stringify({ schemaVersion: 2, name: 'Nave <1>', components: [item] }));
+    expect(out.name).toBe('Nave ‹1›');
+    expect(out.components[0]).toMatchObject({ code: '‹img src=x›', label: 'a”b', color: '#f2a65a' });
+    expect(parseProject(serialize(out.components, out.name)).name).toBe('Nave ‹1›');
+  });
+});
