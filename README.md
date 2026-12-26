@@ -146,7 +146,7 @@ Usa el control de exportación para generar:
 - **PDF**: documentación imprimible de la vista activa, con cuadro de rotulación, leyenda y BOM.
 - **DXF**: geometría vectorial de la vista activa. Usa capas como `ESTRUCTURA`, `CIRCULACION`, `ANOTACIONES` y `SEGURIDAD`; hay exportaciones separadas para plano y BOM.
 
-Cada rack es una fila de módulos contiguos (con opción de doble fila); solo la tipología convencional genera despiece. La BOM se calcula a partir de los racks, muelles y protecciones; pasillos y anotaciones no se cuentan como material de estantería. La Planta se dibuja proporcional en ambos ejes y el DXF de Planta sale en mm; el PDF no garantiza una escala de impresión. Al exportar Alzado o Perfil, la salida indica que se trata de una vista esquemática, sin escala normativa.
+Cada rack es una fila de módulos contiguos (con opción de doble fila); solo la tipología convencional genera despiece. Las piezas de celosía salen de un catálogo local en JSON que se carga desde «Exportar» y no forma parte del repositorio. La BOM se calcula a partir de los racks, muelles y protecciones; pasillos y anotaciones no se cuentan como material de estantería. La Planta se dibuja proporcional en ambos ejes y el DXF de Planta sale en mm; el PDF no garantiza una escala de impresión. Al exportar Alzado o Perfil, la salida indica que se trata de una vista esquemática, sin escala normativa.
 
 ## Estructura del proyecto
 

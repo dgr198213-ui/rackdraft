@@ -1,6 +1,7 @@
 import { unitsAcross, levelLoadKg } from './core/rules';
 import { PX_PER_MM, rowLengthMm, rowDepthMm } from './core/model';
 import { totalQuantities } from './core/bom';
+import { parseCatalog, bracingTotals } from './core/catalog';
 import { parseProject, serialize } from './core/project';
 import './style.css';
 
@@ -124,6 +125,7 @@ app.innerHTML = `
         <div class="export-section-title">PLANO TÉCNICO</div>
         <div class="export-options"><button class="export-option" data-action="export-plan-pdf"><span class="file-icon pdf">PDF</span><span><strong>Plano completo</strong><small>Imprimir / guardar como PDF</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-plan-dxf"><span class="file-icon dxf">DXF</span><span><strong>Plano CAD</strong><small>Geometría compatible con AutoCAD</small></span><span class="arrow">↓</span></button></div>
         <div class="export-section-title">LISTA DE MATERIALES · BOM</div>
+        <label class="catalog-load">Catálogo del fabricante (archivo local) <input type="file" id="catalogFile" accept="application/json,.json" /></label>
         <div class="bom-preview" id="bomPreview"></div>
         <div class="export-options"><button class="export-option" data-action="export-bom-pdf"><span class="file-icon pdf">PDF</span><span><strong>Lista de materiales</strong><small>Cuadro BOM con cantidades y especificaciones</small></span><span class="arrow">↗</span></button><button class="export-option" data-action="export-bom-dxf"><span class="file-icon dxf">DXF</span><span><strong>BOM anotada</strong><small>Tabla técnica como entidades TEXT</small></span><span class="arrow">↓</span></button></div>
         <div class="export-foot"><span class="green-check">✓</span> Incluye referencia EN 15620 · sistema europeo · tolerancia ±3 mm</div>
@@ -540,6 +542,28 @@ function openEngineering(){renderEngineeringPanel();document.querySelector('#eng
 function selectEngineeringSystem(id){const sys=engineeringCatalog.find(s=>s.id===id);if(!sys)return;state.engineering.systemId=id;state.engineering.params={...sys.defaults};renderEngineeringPanel();showToast(`${sys.name} cargado en el panel de ingeniería`);}
 function applyEngineeringPreset(index){const sys=currentEngineeringSystem();if(sys.presets[index]){state.engineering.params={...sys.presets[index][1]};renderEngineeringPanel();showToast(`Escenario ${sys.presets[index][0]} aplicado`);}}
 function applyEngineeringToPlan(){const m=calculateEngineering();const rack=state.components.find(c=>c.type==='rack');if(rack){recordHistory();rack.lengthMm=m.p.L;rack.depthMm=m.p.P;rack.heightMm=m.p.H;rack.loadPerLevelKg=m.levelLoad;rack.bays=m.p.M;rack.systemType=m.sys.id;rack.backToBack=m.p.layout==='doble'&&!['compacta','pushback','dinamica','shuttle'].includes(m.sys.id);sizeItem(rack);rack.levels=Math.min(20,m.p.N);rack.load=`${rack.levels} × ${rack.loadPerLevelKg.toLocaleString('es-ES')} kg`;rack.x=Math.max(0,Math.min(1200-rack.w,rack.x));rack.y=Math.max(0,Math.min(640-rack.h,rack.y));renderComponents();selectComponent(rack.id);}document.querySelector('.zone-labels text').textContent=`${m.sys.name.toUpperCase()} · ${m.sys.code} `;document.querySelector('#engineeringModal').classList.add('hidden');showToast(`${m.sys.name} aplicado al plano`);}
+const CATALOG_KEY = 'rackdraft-catalog';
+let catalog = null;
+try {
+  const stored = localStorage.getItem(CATALOG_KEY);
+  if (stored) catalog = parseCatalog(stored);
+} catch (error) {
+  console.warn('Catálogo guardado no válido:', error.message);
+}
+async function loadCatalogFile(input) {
+  const file = input.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    catalog = parseCatalog(text);
+    localStorage.setItem(CATALOG_KEY, text);
+    refreshExportModal();
+    showToast(`Catálogo cargado: ${catalog.name}`);
+  } catch (error) {
+    showToast(`No se pudo cargar el catálogo: ${error.message}`);
+  }
+  input.value = '';
+}
 function bomRows() {
   const racks = state.components.filter(c => c.type === 'rack');
   const q = totalQuantities(racks.map(c => ({ code: c.code, systemType: c.systemType, bays: c.bays, bayClearMm: c.lengthMm, depthMm: c.depthMm, levels: c.levels, backToBack: c.backToBack })));
@@ -554,6 +578,21 @@ function bomRows() {
     { mark: 6, code: 'APR-06', description: 'Placa base de nivelación', material: 'Acero S235 JR', unit: 'ud', quantity: q.basePlates, spec: '150 × 120 × 6 mm', finish: 'Galvanizado en caliente', refs },
     { mark: 7, code: 'APR-07', description: 'Anclaje estructural a losa', material: 'Acero de expansión M12 / M16', unit: 'ud', quantity: q.anchors, spec: 'Longitud según cálculo de losa', finish: 'Cincado', refs },
   ];
+  if (catalog) {
+    const { total, missing } = bracingTotals(racks.map(c => ({ code: c.code, systemType: c.systemType, bays: c.bays, bayClearMm: c.lengthMm, depthMm: c.depthMm, levels: c.levels, backToBack: c.backToBack, heightMm: componentDimensions(c).heightMm })), catalog);
+    rows[0].spec = catalog.uprightSpec;
+    rows[2].spec = catalog.beamSpec;
+    const partial = missing.length ? 'Parcial: faltan alturas' : undefined;
+    const piece = (mark, code, description, quantity) => ({ mark, code, description, material: 'Según fabricante', unit: 'ud', quantity, quantityLabel: partial && `${quantity} (parcial)`, spec: catalog.name, finish: 'Según fabricante', refs });
+    rows.splice(1, 1,
+      piece(2, 'CEL-01', 'Diagonal de celosía', total.diagonals),
+      piece(2, 'CEL-02', 'Transversal de celosía', total.horizontals),
+      piece(2, 'CEL-03', 'Casquillo de ajuste', total.spacers),
+      piece(2, 'CEL-04', 'Tornillo de celosía', total.bracingBolts),
+      piece(2, 'CEL-05', 'Tornillo de placa base', total.plateBolts));
+    rows.forEach((row, index) => { row.mark = index + 1; });
+    if (missing.length) rows.push({ mark: rows.length + 1, code: 'SIN-CEL', description: `Celosía sin calcular: ${missing.map(m => `${m.code} (${m.heightMm} mm)`).join(', ')}`, material: '—', unit: 'filas', quantity: missing.length, spec: 'Altura no incluida en el catálogo', finish: '—', refs: missing.map(m => m.code) });
+  }
   const extras = state.components.filter(c => c.type === 'dock' || c.type === 'guard');
   const extraGroups = new Map();
   extras.forEach(c => {
@@ -649,7 +688,7 @@ function refreshExportModal() {
   }).join('');
   document.querySelector('#export-component-count').textContent = state.components.length;
   document.querySelector('#export-bom-count').textContent = rows.length;
-  document.querySelector('#bomPreview').innerHTML = `<p><strong>${BOM_WARNING}</strong></p>${configurations}${rows.map(row => `<div class="bom-row"><span class="mono">${row.code}</span><span>${row.description}</span><strong>${displayQuantity(row)} ${row.unit}</strong></div>`).join('')}`;
+  document.querySelector('#bomPreview').innerHTML = `<p><strong>${BOM_WARNING}</strong></p><p>${catalog ? `Catálogo: ${catalog.name}` : 'Sin catálogo: celosía no calculada'}</p>${configurations}${rows.map(row => `<div class="bom-row"><span class="mono">${row.code}</span><span>${row.description}</span><strong>${displayQuantity(row)} ${row.unit}</strong></div>`).join('')}`;
 }
 function openExportModal() { refreshExportModal(); document.querySelector('#exportModal').classList.remove('hidden'); }
 
@@ -722,6 +761,7 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'n') { state.activeTool='annotation'; updateToolButtons(); showToast('Haz clic en el plano para colocar una nota'); }
 });
 
+document.querySelector('#catalogFile').addEventListener('change', event => loadCatalogFile(event.target));
 state.components.forEach(sizeItem);
 loadSavedProject();
 renderComponents();
