@@ -1,6 +1,7 @@
 import { unitsAcross, levelLoadKg } from './core/rules';
 import { PX_PER_MM, rowLengthMm, rowDepthMm } from './core/model';
 import { totalQuantities } from './core/bom';
+import { escapeDxf, dxfStart } from './core/dxf';
 import { parseCatalog, bracingTotals } from './core/catalog';
 import { parseProject, serialize, cleanText, DEFAULT_NAME } from './core/project';
 import './style.css';
@@ -94,8 +95,8 @@ app.innerHTML = `
             </defs>
             <rect class="canvas-bg" x="0" y="0" width="1200" height="640" fill="#172329"/>
             <rect class="grid-layer" x="0" y="0" width="1200" height="640" fill="url(#grid)"/>
-            <g class="axis-labels"><text x="20" y="28">N ↑</text><text x="1125" y="620">E →</text><text x="70" y="600">NAVE 02 / SECTOR A</text></g>
-            <g class="building-outline"><rect x="70" y="72" width="1060" height="500" rx="2"/><path d="M70 530 H1130"/><path d="M70 540 H1130" stroke-dasharray="3 5"/></g>
+            <g class="axis-labels"><text x="20" y="28">N ↑</text><text x="1125" y="620">E →</text></g>
+            
             <g class="zone-labels"><text x="92" y="101">ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL</text><text x="1015" y="101">LIENZO 24 × 12,8 m</text><text x="92" y="560">Losa de hormigón · tolerancia general ± 3 mm</text></g>
             <g id="aisles-layer"></g>
             <g id="dimensions-layer"></g>
@@ -657,16 +658,14 @@ function bomRows() {
   return [...rows, ...extraGroups.values(), ...pending];
 }
 const BOM_WARNING = 'BORRADOR: BOM Y CARGAS NO VALIDADAS';
-function escapeDxf(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/[éèê]/g, 'e').replace(/[áàâ]/g, 'a').replace(/[íìî]/g, 'i').replace(/[óòô]/g, 'o').replace(/[úùû]/g, 'u').replace(/ñ/g, 'n'); }
 const dx = x => String(Math.round(x / PX_PER_MM));
 const dy = y => String(Math.round((640 - y) / PX_PER_MM));
 function dxfText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',dx(x),'20',dy(y),'40',String(height * 60),'1',escapeDxf(text)); }
 function dxfLine(parts, layer, x1, y1, x2, y2) { parts.push('0','LINE','8',layer,'10',dx(x1),'20',dy(y1),'11',dx(x2),'21',dy(y2)); }
 function dxfRect(parts, layer, x, y, w, h) { dxfLine(parts,layer,x,y,x+w,y); dxfLine(parts,layer,x+w,y,x+w,y+h); dxfLine(parts,layer,x+w,y+h,x,y+h); dxfLine(parts,layer,x,y+h,x,y); }
 function buildPlanDxf() {
-  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
-  dxfRect(parts,'NAVE',70,72,1060,500);
-  dxfText(parts,92,590,`RACKDRAFT · CENTRO LOGISTICO NORTE · ${state.view.toUpperCase()} · ${state.view === 'Planta' ? 'PLANTA EN MM' : 'VISTA ESQUEMATICA'}`,3);
+  const parts = dxfStart();
+  dxfText(parts,92,590,`RACKDRAFT · ${projectName} · ${state.view.toUpperCase()} · ${state.view === 'Planta' ? 'PLANTA EN MM' : 'VISTA ESQUEMATICA'}`,3);
   state.components.forEach(c => {
     const box = componentViewBox(c);
     const layer = c.type === 'rack' ? 'ESTRUCTURA' : c.type === 'aisle' || c.type === 'dock' ? 'CIRCULACION' : c.type === 'annotation' ? 'ANOTACIONES' : 'SEGURIDAD';
@@ -681,7 +680,7 @@ function buildPlanDxf() {
     }
     if (c.type === 'rack') {
       const dimensions = componentDimensions(c);
-      dxfText(parts,box.x+8,box.y+box.h+4,`${state.view === 'Perfil' ? 'D' : 'L'} ${state.view === 'Perfil' ? dimensions.depthMm : dimensions.lengthMm} · H ${dimensions.heightMm} mm · N ${c.levels}`,2);
+      dxfText(parts,box.x+8,box.y+box.h+4,`${state.view === 'Perfil' ? 'D' : 'L'} ${state.view === 'Perfil' ? dimensions.depthMm : dimensions.lengthMm} · H ${dimensions.heightMm} mm · N ${c.levels}${c.type === 'rack' ? ` · M ${c.bays}` : ''}`,2);
       const levels = Math.max(1, Number(c.levels) || 1);
       for (let i=1;i<=levels;i++) {
         const y = box.y + box.h - 8 - i * ((box.h - 16) / levels);
@@ -698,10 +697,10 @@ function buildPlanDxf() {
 function displayQuantity(row) { return row.quantityLabel || String(row.quantity); }
 function sheetText(parts, x, y, text, height=2.5) { parts.push('0','TEXT','8','ANOTACIONES','10',String(x),'20',String(y),'40',String(height),'1',escapeDxf(text)); }
 function buildBomDxf() {
-  const parts = ['0','SECTION','2','HEADER','0','ENDSEC','0','SECTION','2','ENTITIES'];
+  const parts = dxfStart();
   sheetText(parts,20,300,'RACKDRAFT · LISTA DE MATERIALES (BOM)',5);
   sheetText(parts,20,310,BOM_WARNING,4);
-  sheetText(parts,20,290,'CENTRO LOGISTICO NORTE · FASE 02',2.8);
+  sheetText(parts,20,290,projectName,2.8);
   sheetText(parts,300,280,'CONFIGURACION DE RACKS · mm',2.5);
   state.components.filter(c => c.type === 'rack').forEach((c,i) => {
     const d = componentDimensions(c);
