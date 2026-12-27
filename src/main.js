@@ -8,6 +8,7 @@ import { parseCatalog, bracingTotals } from './core/catalog';
 import { parseProject, serialize, cleanText, cleanDescription, DEFAULT_NAME, emptyMeta } from './core/project';
 import { buildTechnicalSummary } from './core/technical-report';
 import { engineeringCatalog, engineeringSystemNames } from './core/engineering-systems';
+import { defaultFamilyParams, systemFamilyFields, validateFamilyParams } from './core/system-parameters';
 import { estimateEngineeringLoad } from './core/engineering-estimates';
 import { familyLoadReferencesFor } from './core/family-load-references';
 import { renderTechnicalReportHtml, buildTechnicalReportDocx } from './core/technical-report-export';
@@ -71,6 +72,7 @@ const state = {
 
 const history = { undo: [], redo: [], limit: 50 };
 let propertyEditSnapshot = null;
+let inspectorFamilyType = 'convencional';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
@@ -133,7 +135,7 @@ app.innerHTML = `
         <div class="selection-card"><div class="selection-symbol rack-symbol">▤</div><div><span class="eyebrow amber">SELECCIONADO</span><strong id="selected-name">Alineación rack</strong><span id="selected-code" class="mono muted">R-01 · Estructura</span></div><span class="selection-grip">⋮</span></div>
         <div class="inspector-scroll">
           <section class="form-section"><div class="section-title">Identificación <span>⌄</span></div><label>Identificador<input id="prop-code" value="R-01" /></label><label>Descripción<input id="prop-label" value="Alineación rack" /></label></section>
-          <section class="form-section"><div class="section-title">Geometría <span>⌄</span></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Módulos<input id="prop-bays" type="number" min="1" max="100" step="1" value="1" /><em>uds</em></label><label>Doble fila<input id="prop-double" type="checkbox" /></label><label>Girado 90°<input id="prop-rotated" type="checkbox" /></label><label>Cota 1er nivel<input id="prop-first" type="number" min="100" step="50" /><em>mm</em></label><label>Paso niveles<input id="prop-pitch" type="number" min="100" step="50" /><em>mm</em></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Dimensiones preliminares · <span>verificar con fabricante</span></div></section>
+          <section class="form-section"><div class="section-title">Geometría <span>⌄</span></div><label id="system-family-label">Familia de almacenaje<select id="prop-system">${engineeringCatalog.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label><div id="family-fields" class="family-fields"></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Módulos<input id="prop-bays" type="number" min="1" max="100" step="1" value="1" /><em>uds</em></label><label>Doble fila<input id="prop-double" type="checkbox" /></label><label>Girado 90°<input id="prop-rotated" type="checkbox" /></label><label>Cota 1er nivel<input id="prop-first" type="number" min="100" step="50" /><em>mm</em></label><label>Paso niveles<input id="prop-pitch" type="number" min="100" step="50" /><em>mm</em></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Dimensiones preliminares · <span>verificar con fabricante</span></div></section>
           <section class="form-section"><div class="section-title">Prestaciones <span>⌄</span></div><label>Carga declarada por nivel<div class="input-with-suffix"><input id="prop-load" type="number" min="0" max="100000" step="50" placeholder="Sin dato" /><span>kg</span></div></label><small class="muted">No representa carga admisible del rack.</small><label>Material<div class="select-like">Pendiente de fabricante <span>⌄</span></div></label></section>
           <section class="form-section"><div class="section-title">Capa y representación <span>⌄</span></div><label>Capa<div class="select-like"><span class="layer-dot structure"></span>Estructura <span>⌄</span></div></label><label>Color<div class="color-row"><span class="color-swatch"></span><span class="mono">#D18A3E</span><button class="small-link">Cambiar</button></div></label></section>
           <section class="notes-section"><div class="section-title">Notas técnicas <span>⌄</span></div><textarea id="prop-notes">Anteproyecto. Cargas admisibles, masa, perfiles, anclajes y holguras pendientes de fabricante e ingeniería.</textarea></section>
@@ -169,7 +171,7 @@ app.innerHTML = `
             <section class="engineering-results"><div class="eng-kpis"><div><span>POSICIONES ESTIMADAS</span><strong id="eng-capacity">—</strong><small>según geometría del escenario</small></div><div><span>LINEAL</span><strong id="eng-linear">—</strong><small id="eng-linear-sub">m · pasillo —</small></div><div><span>DENSIDAD</span><strong id="eng-density">—</strong><small>pendiente de layout verificado</small></div><div><span>MERCANCÍA TOTAL</span><strong id="eng-load">—</strong><small>demanda geométrica, no capacidad</small></div></div><div class="load-estimate-card"><div><span>DEMANDA SOLICITADA POR NIVEL</span><strong id="eng-level-load">Pendiente</strong><small id="eng-level-load-formula"></small></div><div><span>MÁXIMO DE REFERENCIA POR NIVEL</span><strong id="eng-max-level">Pendiente de fuente compatible</strong><small id="eng-max-level-note">No equivale a capacidad admisible</small></div><p id="eng-estimate-note"></p></div><div class="eng-result-head"><div><span class="eyebrow">ESTADO DE VERIFICACIÓN</span><strong id="eng-compliance">—</strong></div><span class="mono muted">Estimaciones no validadas</span></div><div class="norm-list" id="engNormList"></div><div class="layer-toggles"><span class="eyebrow">CAPAS DE LA LÁMINA</span><div><label><input type="checkbox" data-eng-layer="steel" checked> Estructura</label><label><input type="checkbox" data-eng-layer="dims" checked> Cotas</label><label><input type="checkbox" data-eng-layer="loads" checked> Cargas</label><label><input type="checkbox" data-eng-layer="equip" checked> Gálibo</label><label><input type="checkbox" data-eng-layer="safety" checked> Seguridad</label></div></div></section>
           </div>
         </div>
-        <div class="engineering-foot"><span><span class="amber">ANTEPROYECTO</span> · Ningún resultado equivale a capacidad admisible o conformidad normativa.</span><button class="apply-engineering" data-action="apply-engineering">Aplicar al plano <span>↗</span></button></div>
+        <div class="engineering-foot"><span><span class="amber">ANTEPROYECTO</span> · Ningún resultado equivale a capacidad admisible o conformidad normativa.</span><button class="apply-engineering" data-action="apply-engineering">Elegir y dibujar familia <span>↗</span></button></div>
       </div>
     </div>
     <div class="toast" id="toast"></div>
@@ -330,7 +332,7 @@ function componentDimensions(c) {
   return {
     lengthMm: Number.isFinite(Number(c.lengthMm)) ? Number(c.lengthMm) : Math.round(c.w / PX_PER_MM),
     depthMm: c.type === 'aisle' && Number.isFinite(Number(c.aisleWidthMm)) ? Number(c.aisleWidthMm) : Number.isFinite(Number(c.depthMm)) ? Number(c.depthMm) : Math.round(c.h / PX_PER_MM),
-    heightMm: Number.isFinite(Number(c.heightMm)) ? Number(c.heightMm) : (c.type === 'rack' ? 4200 : Math.round(c.h * 12.8)),
+    heightMm: typeof c.heightMm === 'number' && Number.isFinite(c.heightMm) ? c.heightMm : (c.type === 'rack' ? 4200 : Math.round(c.h * 12.8)),
     loadPerLevelKg: loadValue,
   };
 }
@@ -403,7 +405,15 @@ function flatMarkup(c) {
       }
     }
     const loadLabel = dimensions.loadPerLevelKg == null ? 'carga por nivel pendiente' : `${dimensions.loadPerLevelKg.toLocaleString('es-ES')} kg/nivel declarados (no admisibles)`;
-    return `<g class="component rack-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${dimensions.lengthMm} × ${dimensions.depthMm} × ${dimensions.heightMm} mm · ${c.levels} niveles · ${loadLabel}</title><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><path class="rack-frame" d="M${c.x} ${c.y+c.h} V${c.y} M${c.x+c.w} ${c.y+c.h} V${c.y} M${c.x} ${c.y+c.h-8} H${c.x+c.w} ${beams}"/><path class="rack-brace" d="M${c.x+8} ${c.y+10} L${c.x+c.w/2} ${c.y+c.h-9} M${c.x+c.w/2} ${c.y+10} L${c.x+c.w-8} ${c.y+c.h-9}"/>${pallets}<rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="136" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${c.x-10}" y="${c.y-10}" width="${c.w+20}" height="${c.h+20}"/><circle class="handle" cx="${c.x-10}" cy="${c.y-10}" r="4"/><circle class="handle" cx="${c.x+c.w+10}" cy="${c.y+c.h+10}" r="4"/>` : ''}</g>`;
+    const family = c.systemType || 'convencional';
+    const familyName = engineeringSystemNames[family] || 'Convencional';
+    const lanes = Math.max(1, Math.min(12, Number(c.familyParams?.canales) || 2));
+    const symbols = ['compacta','pushback','dinamica','shuttle'].includes(family)
+      ? Array.from({length:lanes},(_,i)=>`<path d="M${c.x+8} ${c.y+c.h*(i+0.5)/lanes} H${c.x+c.w-8}" stroke="${family==='dinamica'?'#5bc0be':'#c38b4b'}" stroke-width="2" stroke-dasharray="${family==='pushback'?'3 3':'8 4'}"/>`).join('')
+      : family==='movil' ? `<path d="M${c.x} ${c.y+4} H${c.x+c.w} M${c.x} ${c.y+c.h-4} H${c.x+c.w}" stroke="#5bc0be" stroke-width="3"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle" fill="#5bc0be" font-size="9">CARRILES · ${c.familyParams?.chasis ?? '—'} CHASIS</text>`
+      : family==='cantilever' ? Array.from({length:c.bays+1},(_,i)=>`<path d="M${c.x+i*c.w/c.bays} ${c.y+3} v${c.h-6} m-5 0 h10" stroke="#e0b24d" stroke-width="2"/>`).join('')
+      : ['media','ligera'].includes(family) ? Array.from({length:c.levels},(_,i)=>`<path d="M${c.x+5} ${c.y+(i+1)*c.h/(c.levels+1)} H${c.x+c.w-5}" stroke="#5bc0be" stroke-width="1.5"/>`).join('') : '';
+    return `<g class="component rack-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${dimensions.lengthMm} × ${dimensions.depthMm} × ${dimensions.heightMm} mm · ${c.levels} niveles · ${loadLabel}</title><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><path class="rack-frame" d="M${c.x} ${c.y+c.h} V${c.y} M${c.x+c.w} ${c.y+c.h} V${c.y} M${c.x} ${c.y+c.h-8} H${c.x+c.w} ${beams}"/><path class="rack-brace" d="M${c.x+8} ${c.y+10} L${c.x+c.w/2} ${c.y+c.h-9} M${c.x+c.w/2} ${c.y+10} L${c.x+c.w-8} ${c.y+c.h-9}"/>${pallets}${symbols}<rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="136" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)} · ${esc(familyName)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${c.x-10}" y="${c.y-10}" width="${c.w+20}" height="${c.h+20}"/><circle class="handle" cx="${c.x-10}" cy="${c.y-10}" r="4"/><circle class="handle" cx="${c.x+c.w+10}" cy="${c.y+c.h+10}" r="4"/>` : ''}</g>`;
   }
   if (c.type === 'dock') return `<g class="component dock-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="dock-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="2"/><path d="M${c.x+c.w*.15} ${c.y+c.h*.16} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.31} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.46} H${c.x+c.w*.85}"/><path class="dock-arrow" d="M${c.x+c.w/2} ${c.y+c.h*.82} v-${c.h*.22} m0 0 -8 8 m8-8 8 8"/><text x="${c.x+c.w/2}" y="${c.y+c.h*.9}" text-anchor="middle">MUELLE</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
   return `<g class="component guard-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="guard-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/><path d="M${c.x+c.w*.22} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.5} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.78} ${c.y+c.h*.17}v${c.h*.66}"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle">PROTECCIÓN</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
@@ -454,6 +464,12 @@ function renderComponents() {
     el.addEventListener('click', () => selectComponent(el.dataset.id));
   });
 }
+function renderFamilyFields(systemId, values = {}) {
+  const host = document.querySelector('#family-fields');
+  const defs = systemFamilyFields[systemId] ?? [];
+  host.innerHTML = defs.map(def => `<label>${def.label}<input type="number" data-family-param="${def.key}" min="${def.min}" max="${def.max}" step="${def.step}" value="${values[def.key] ?? def.defaultValue ?? ''}" placeholder="Pendiente"><em>${def.unit}</em><small>${def.note}</small></label>`).join('');
+  host.hidden = defs.length === 0;
+}
 function selectComponent(id) {
   state.selectedId = id;
   const c = selected();
@@ -478,7 +494,12 @@ function selectComponent(id) {
     input.value = c[key] ?? '';
     input.placeholder = auto ? `auto ${auto[key]}` : '';
   }
-  document.querySelector('#prop-height').value = dimensions.heightMm;
+  inspectorFamilyType = c.systemType || 'convencional';
+  document.querySelector('#system-family-label').hidden = c.type !== 'rack';
+  document.querySelector('#prop-system').value = inspectorFamilyType;
+  renderFamilyFields(inspectorFamilyType, c.familyParams || defaultFamilyParams(inspectorFamilyType));
+  document.querySelector('#prop-height').value = c.heightMm == null ? '' : dimensions.heightMm;
+  document.querySelector('#prop-height').placeholder = c.heightMm == null ? 'Pendiente' : '';
   document.querySelector('#prop-load').value = dimensions.loadPerLevelKg ?? '';
   const sections = document.querySelectorAll('.inspector-scroll > .form-section');
   sections[1].hidden = c.type === 'annotation';
@@ -546,7 +567,7 @@ window.addEventListener('pointerup', () => {
 
 function addComponent(type, position) {
   const templates = {
-    rack: { prefix:'R', type:'rack', x:350, y:235, w:1, h:1, bays:1, backToBack:false, systemType:'convencional', lengthMm:2340, depthMm:1100, heightMm:4200, levels:3, loadPerLevelKg:null, load:'Carga admisible pendiente', color:'#d18a3e', layer:'estructura', label:'Nueva alineación rack' },
+    rack: { prefix:'R', type:'rack', x:350, y:235, w:1, h:1, bays:state.engineering.params.M, backToBack:state.engineering.params.layout==='doble' && !['compacta','pushback','dinamica','shuttle'].includes(state.engineering.systemId), systemType:state.engineering.systemId, familyParams:defaultFamilyParams(state.engineering.systemId), lengthMm:state.engineering.params.L, depthMm:state.engineering.params.P, heightMm:state.engineering.params.H, levels:state.engineering.params.N, loadPerLevelKg:null, load:'Carga admisible pendiente', color:'#d18a3e', layer:'estructura', label:`${engineeringSystemNames[state.engineering.systemId] || 'Sistema'} preliminar` },
     aisle: { prefix:'PA', type:'aisle', x:350, y:285, w:1, h:1, lengthMm:3780, depthMm:3200, aisleWidthMm:3200, heightMm:0, levels:1, loadPerLevelKg:0, color:'#5bc0be', layer:'circulacion', label:'Pasillo de maniobra' },
     annotation: { prefix:'N', type:'annotation', x:760, y:430, w:180, h:32, lengthMm:1620, depthMm:400, heightMm:0, levels:1, loadPerLevelKg:0, color:'#e0b24d', layer:'anotaciones', label:'Nueva nota técnica' },
     dock: { prefix:'M', type:'dock', x:350, y:285, w:60, h:70, lengthMm:1000, depthMm:1167, levels:1, load:null, color:'#5bc0be', layer:'circulacion', label:'Muelle de carga' },
@@ -578,7 +599,7 @@ function applyProps() {
     lengthMm: Number(document.querySelector('#prop-length').value),
     depthMm: Number(document.querySelector('#prop-depth').value),
     levels: Number(document.querySelector('#prop-levels').value),
-    heightMm: Number(document.querySelector('#prop-height').value),
+    heightMm: document.querySelector('#prop-height').value.trim() === '' ? null : Number(document.querySelector('#prop-height').value),
     loadPerLevelKg: document.querySelector('#prop-load').value.trim() === '' ? null : Number(document.querySelector('#prop-load').value),
   };
   if (c.type === 'annotation') {
@@ -591,7 +612,8 @@ function applyProps() {
   if (!Number.isFinite(values.lengthMm) || values.lengthMm < 900 || values.lengthMm > 15000 ||
       !Number.isFinite(values.depthMm) || values.depthMm < 400 || values.depthMm > 10000 ||
       (c.type === 'rack' && (!Number.isInteger(values.levels) || values.levels < 1 || values.levels > 20 ||
-      !Number.isFinite(values.heightMm) || values.heightMm < 100 || values.heightMm > 35000 ||
+      (values.heightMm !== null && (!Number.isFinite(values.heightMm) || values.heightMm < 100 || values.heightMm > 35000)) ||
+      (values.heightMm === null && document.querySelector('#prop-system').value !== 'movil') ||
       (values.loadPerLevelKg !== null && (!Number.isFinite(values.loadPerLevelKg) || values.loadPerLevelKg < 0 || values.loadPerLevelKg > 100000))))) {
     showToast('Revisa dimensiones y niveles; la carga declarada debe ser un valor kg válido o quedar vacía.');
     return;
@@ -599,17 +621,28 @@ function applyProps() {
 
   const bays = Number(document.querySelector('#prop-bays').value);
   if (c.type === 'rack' && (!Number.isInteger(bays) || bays < 1 || bays > 100)) { showToast('Los módulos deben ser un entero entre 1 y 100.'); return; }
+  const systemId = document.querySelector('#prop-system').value;
+  const familyParams = { ...defaultFamilyParams(systemId) };
+  document.querySelectorAll('[data-family-param]').forEach(input => {
+    familyParams[input.dataset.familyParam] = input.value.trim() === '' ? null : Number(input.value);
+  });
+  if (c.type === 'rack' && !validateFamilyParams(systemId, familyParams)) { showToast('Revisa los parámetros propios de esta familia.'); return; }
   const first = Number(document.querySelector('#prop-first').value) || undefined;
   const pitch = Number(document.querySelector('#prop-pitch').value) || undefined;
-  if (c.type === 'rack') {
-    const height = Number(document.querySelector('#prop-height').value), levels = Number(document.querySelector('#prop-levels').value);
+  if (c.type === 'rack' && values.heightMm !== null) {
+    const height = values.heightMm, levels = Number(document.querySelector('#prop-levels').value);
     const auto = defaultLevels(height, levels);
     if (!levelsFit({ heightMm: height, levels, firstLevelMm: first ?? auto.firstLevelMm, levelPitchMm: pitch ?? auto.levelPitchMm })) { showToast('Los niveles no caben en la altura indicada.'); return; }
   }
   recordHistory();
   c.firstLevelMm = first; c.levelPitchMm = pitch;
   c.rotated = document.querySelector('#prop-rotated').checked;
-  if (c.type === 'rack') { c.bays = bays; c.backToBack = document.querySelector('#prop-double').checked; }
+  if (c.type === 'rack') {
+    c.bays = bays; c.backToBack = document.querySelector('#prop-double').checked;
+    c.systemType = systemId;
+    c.familyParams = familyParams;
+    c.heightPending = values.heightMm === null;
+  }
   c.code = document.querySelector('#prop-code').value.trim() || c.code;
   c.label = document.querySelector('#prop-label').value.trim() || c.label;
   Object.assign(c, values);
@@ -715,33 +748,11 @@ function selectEngineeringSystem(id){const sys=engineeringCatalog.find(s=>s.id==
 function applyEngineeringPreset(index){const sys=currentEngineeringSystem();if(sys.presets[index]){state.engineering.params={...sys.presets[index][1]};renderEngineeringPanel();showToast(`Escenario ${sys.presets[index][0]} aplicado`);}}
 function applyEngineeringToPlan() {
   const m = calculateEngineering();
-  if (m.sys.id === 'movil' && (!Number.isFinite(m.p.H) || m.p.H <= 0)) {
-    showToast('Altura móvil pendiente: confirma una altura aplicable antes de transferirla al plano');
-    return;
-  }
-  const rack = state.components.find(c => c.type === 'rack');
-  if (rack) {
-    recordHistory();
-    rack.lengthMm = m.p.L;
-    rack.depthMm = m.p.P;
-    rack.heightMm = m.p.H;
-    rack.loadPerLevelKg = null;
-    rack.load = 'Carga admisible pendiente';
-    rack.bays = m.p.M;
-    rack.systemType = m.sys.id;
-    delete rack.firstLevelMm;
-    delete rack.levelPitchMm;
-    rack.backToBack = m.p.layout === 'doble' && !['compacta', 'pushback', 'dinamica', 'shuttle'].includes(m.sys.id);
-    sizeItem(rack);
-    rack.levels = Math.min(20, m.p.N);
-    rack.x = Math.max(0, rack.x);
-    rack.y = Math.max(0, rack.y);
-    renderComponents();
-    selectComponent(rack.id);
-  }
-  document.querySelector('.zone-labels text').textContent = `${m.sys.name.toUpperCase()} · ${m.sys.code} · PRELIMINAR`;
+  state.activeTool = 'rack';
+  state.engineering.systemId = m.sys.id;
+  updateToolButtons();
   document.querySelector('#engineeringModal').classList.add('hidden');
-  showToast(`${m.sys.name} aplicado como geometría preliminar`);
+  showToast(`${m.sys.name}: familia activa; haz clic en el plano para colocar un nuevo sistema`);
 }
 const CATALOG_KEY = 'rackdraft-catalog';
 let catalog = null;
@@ -889,7 +900,8 @@ function refreshExportModal() {
   const configurations = state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
     const declared = d.loadPerLevelKg == null ? 'Carga admisible pendiente' : `${d.loadPerLevelKg.toLocaleString('es-ES')} kg/nivel declarados`;
-    return `<div class="bom-row"><span class="mono">${esc(c.code)}</span><span>${d.lengthMm} × ${d.depthMm} × ${d.heightMm} mm · ${c.levels} niveles</span><strong>${declared}</strong></div>`;
+    const height = c.heightMm == null ? 'H pendiente' : `H ${d.heightMm} mm`;
+    return `<div class="bom-row"><span class="mono">${esc(c.code)}</span><span>${engineeringSystemNames[c.systemType] || c.systemType} · ${c.bays} módulos · ${c.levels} niveles · L ${d.lengthMm} × P ${d.depthMm} mm · ${height}</span><strong>${declared}</strong></div>`;
   }).join('');
   document.querySelector('#export-component-count').textContent = state.components.length;
   document.querySelector('#export-bom-count').textContent = rows.length;
@@ -910,7 +922,14 @@ function technicalReportModel() {
     ? 'La demanda solicitada por nivel está pendiente de datos suficientes.'
     : `La demanda geométrica solicitada es ${scenario.loadEstimate.requestedGoodsKgPerLevel.toLocaleString('es-ES')} kg/nivel; no representa capacidad resistente.`;
   const dimensionsText = `L ${p.L} mm · H ${p.H == null ? 'pendiente' : `${p.H} mm`} · P ${p.P} mm`;
-  const generatedDescription = `Propuesta preliminar ${scenario.sys.name} (${scenario.sys.code}). Configuración del escenario: ${p.M} módulos, ${p.N} niveles, ${dimensionsText}; unidad de carga ${unitName}; disposición ${layoutName}; equipo ${equipmentName}. ${requestedLoadText} La capacidad admisible y la masa propia de estructura quedan pendientes de fabricante e ingeniería.`;
+  const drawnSystems = state.components.filter(c => c.type === 'rack').map(c => {
+    const d = componentDimensions(c);
+    const familyName = engineeringSystemNames[c.systemType] ?? c.systemType ?? 'Familia pendiente';
+    const familyFields = (systemFamilyFields[c.systemType] ?? []).map(def => `${def.label}: ${c.familyParams?.[def.key] == null ? 'pendiente' : `${c.familyParams[def.key]} ${def.unit}`}`).join('; ');
+    return `${c.code} ${familyName}: ${c.bays} módulos, ${c.levels} niveles, L ${d.lengthMm} mm, H ${c.heightMm == null ? 'pendiente' : `${d.heightMm} mm`}, P ${d.depthMm} mm${familyFields ? `; ${familyFields}` : ''}`;
+  });
+  const drawnSystemsText = drawnSystems.length ? ` Sistemas dibujados: ${drawnSystems.join(' | ')}.` : ' No hay sistemas de almacenaje dibujados.';
+  const generatedDescription = `Propuesta preliminar ${scenario.sys.name} (${scenario.sys.code}). Configuración del escenario de ingeniería: ${p.M} módulos, ${p.N} niveles, ${dimensionsText}; unidad de carga ${unitName}; disposición ${layoutName}; equipo ${equipmentName}.${drawnSystemsText} ${requestedLoadText} La capacidad admisible y la masa propia de estructura quedan pendientes de fabricante e ingeniería.`;
   const systemDescription = meta.systemDescription.trim()
     ? `${generatedDescription}\n\nAporte técnico: ${meta.systemDescription.trim()}`
     : generatedDescription;
@@ -928,7 +947,8 @@ function technicalReportModel() {
   const racks = state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
     const familyName = engineeringSystemNames[c.systemType] ?? c.systemType ?? 'Pendiente';
-    return { code: c.code, family: familyName, dimensions: `${d.lengthMm} × ${d.depthMm} × ${Number.isFinite(Number(d.heightMm)) ? Number(d.heightMm) : 'Pendiente'} mm`, quantity: `${c.levels} niveles`, spec: d.loadPerLevelKg == null ? 'Carga por nivel no declarada' : `${d.loadPerLevelKg.toLocaleString('es-ES')} kg/nivel declarados (no admisibles)` };
+    const familyFields = (systemFamilyFields[c.systemType] ?? []).map(def => `${def.label}: ${c.familyParams?.[def.key] == null ? 'pendiente' : `${c.familyParams[def.key]} ${def.unit}`}`).join('; ');
+    return { code: c.code, family: familyName, dimensions: `${d.lengthMm} × ${d.depthMm} × ${c.heightMm == null ? 'altura pendiente' : `${d.heightMm} mm`}`, quantity: `${c.bays} módulos · ${c.levels} niveles`, spec: [familyFields, d.loadPerLevelKg == null ? 'Carga por nivel no declarada' : `${d.loadPerLevelKg.toLocaleString('es-ES')} kg/nivel declarados (no admisibles)`].filter(Boolean).join(' · ') };
   });
   const familyRows = Object.entries(summary.familyCounts).map(([family, count]) => ({ family: engineeringSystemNames[family] ?? family, quantity: String(count), status: 'Diseño preliminar · sin validación de capacidad' }));
   const components = bomRows().map(item => ({ code: item.code, description: item.description, quantity: `${displayQuantity(item)} ${item.unit}`, manufacturer: item.material, mass: 'Pendiente', source: item.refs }));
@@ -1044,7 +1064,12 @@ document.addEventListener('focusout', e => {
   propertyEditSnapshot = null;
 });
 document.addEventListener('input', e => { const key=e.target.dataset.engParam; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:(e.target.value===''?null:Number(e.target.value)); } });
-document.addEventListener('change', e => { const key=e.target.dataset.engParam; const layer=e.target.dataset.engLayer; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:(e.target.value===''?null:Number(e.target.value)); renderEngineeringPanel(); } if(layer){ state.engineering.layers[layer]=e.target.checked; } });
+document.addEventListener('change', e => {
+  if (e.target.matches('#prop-system')) {
+    inspectorFamilyType = e.target.value;
+    renderFamilyFields(inspectorFamilyType, defaultFamilyParams(inspectorFamilyType));
+  }
+  const key=e.target.dataset.engParam; const layer=e.target.dataset.engLayer; if(key){ state.engineering.params[key]=e.target.tagName==='SELECT'?e.target.value:(e.target.value===''?null:Number(e.target.value)); renderEngineeringPanel(); } if(layer){ state.engineering.layers[layer]=e.target.checked; } });
 
 document.addEventListener('keydown', e => {
   const editing = e.target.matches('input, textarea, select, [contenteditable="true"]');

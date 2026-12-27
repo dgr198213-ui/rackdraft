@@ -5,6 +5,7 @@ import { emptyMeta, parseProject, serialize } from '../src/core/project';
 import { levelLoadKg, unitsAcross } from '../src/core/rules';
 import { estimateEngineeringLoad } from '../src/core/engineering-estimates';
 import { buildTechnicalSummary } from '../src/core/technical-report';
+import { defaultFamilyParams, systemFamilyFields, validateFamilyParams } from '../src/core/system-parameters';
 
 const row = (over: Partial<Row> = {}): Row => ({ code: 'R-01', systemType: 'convencional', bays: 4, bayClearMm: 2700, depthMm: 1100, levels: 4, backToBack: false, ...over });
 
@@ -154,5 +155,30 @@ describe('persistencia del escenario preliminar', () => {
     const saved = JSON.parse(serialize([item], 'Nave', undefined, engineering));
     saved.engineering.params.Q = '1000';
     expect(() => parseProject(JSON.stringify(saved))).toThrow(/escenario de ingeniería/);
+  });
+});
+
+describe('familias dibujables y configuración específica', () => {
+  test('ofrece definición editable para cada una de las diez familias', () => {
+    expect(Object.keys(systemFamilyFields)).toHaveLength(10);
+    for (const family of Object.keys(systemFamilyFields)) {
+      expect(defaultFamilyParams(family)).toBeDefined();
+      expect(validateFamilyParams(family, defaultFamilyParams(family))).toBe(true);
+    }
+    expect(systemFamilyFields.shuttle.map(field => field.key)).toContain('canales');
+    expect(systemFamilyFields.movil.map(field => field.key)).toContain('chasis');
+  });
+  test('conserva familia, módulos y parámetros específicos al guardar y abrir', () => {
+    const item = { id: 'rack-shuttle', type: 'rack', layer: 'estructura', code: 'R-03', label: 'Canal shuttle', levels: 5, x: 40, y: 60, w: 200, h: 80, bays: 4, systemType: 'shuttle', familyParams: { canales: 3, posicionesCanal: 12 }, lengthMm: 2700, depthMm: 1100, heightMm: 9000 };
+    const out = parseProject(serialize([item])).components[0];
+    expect(out).toMatchObject({ systemType: 'shuttle', bays: 4, levels: 5, heightMm: 9000, familyParams: { canales: 3, posicionesCanal: 12 } });
+  });
+  test('altura móvil pendiente se mantiene nula y no se sustituye con la altura esquemática', () => {
+    const item = { id: 'rack-movil', type: 'rack', layer: 'estructura', code: 'R-04', label: 'Archivo móvil', levels: 6, x: 40, y: 60, w: 200, h: 80, bays: 2, systemType: 'movil', familyParams: { chasis: 2, caras: 2 }, lengthMm: 1219, depthMm: 400, heightMm: null };
+    expect(parseProject(serialize([item])).components[0].heightMm).toBeNull();
+  });
+  test('rechaza parámetros fuera del catálogo de familia', () => {
+    const item = { id: 'rack-bad', type: 'rack', layer: 'estructura', code: 'R-05', label: 'Inválido', levels: 3, x: 40, y: 60, w: 200, h: 80, bays: 2, systemType: 'shuttle', familyParams: { canales: 999 }, lengthMm: 2700, depthMm: 1100, heightMm: 6000 };
+    expect(() => parseProject(serialize([item]))).toThrow(/parámetros específicos/);
   });
 });

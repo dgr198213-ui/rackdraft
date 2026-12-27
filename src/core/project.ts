@@ -1,4 +1,5 @@
 import { PX_PER_MM, SCHEMA_VERSION } from './model';
+import { defaultFamilyParams, validateFamilyParams } from './system-parameters';
 
 type Item = Record<string, any>;
 const TYPES = new Set(['rack', 'dock', 'guard', 'aisle', 'annotation']);
@@ -106,6 +107,9 @@ export function parseProject(text: string): { components: Item[]; migrated: bool
       out.backToBack = out.backToBack === true;
       for (const key of ['firstLevelMm', 'levelPitchMm']) if (!(Number(out[key]) > 0)) delete out[key];
       out.systemType = typeof out.systemType === 'string' ? out.systemType : 'convencional';
+      if (!SYSTEMS.has(out.systemType)) throw new Error('La familia del sistema guardado no es válida.');
+      if (!validateFamilyParams(out.systemType, out.familyParams)) throw new Error('Los parámetros específicos del sistema no son válidos.');
+      out.familyParams = { ...defaultFamilyParams(out.systemType), ...(out.familyParams ?? {}) };
       out.lengthMm = Number(out.lengthMm) || Math.round(Number(c.w) * OLD_MM_PER_PX.x);
       out.depthMm = Number(out.depthMm) || Math.round(Number(c.h) * OLD_MM_PER_PX.y);
       if (out.loadPerLevelKg === undefined || out.loadPerLevelKg === '') out.loadPerLevelKg = null;

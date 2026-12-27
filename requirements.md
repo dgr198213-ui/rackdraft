@@ -6,7 +6,10 @@ Aplicación web en español para que el técnico prepare una oferta de diseño e
 ## Alcance funcional
 - Mantener las diez familias identificadas en el catálogo y el ZIP: convencional, compacta, push-back, dinámica, shuttle, autoportante, cantilever, media carga, ligera/picking y estantería móvil de archivo.
 - Conservar el plano editable en mm: nave, racks, pasillos, muelles, protecciones, cotas y anotaciones; ofrecer planta, alzado y perfil.
-- Permitir insertar elementos, configurar racks y cajetín (título, cliente, revisión, tolerancias, responsable), y seleccionar escala normalizada o ajuste automático. Si la escala manual no cabe, advertir y no sustituirla en silencio.
+- Permitir elegir cualquiera de las diez familias como herramienta de dibujo, colocar múltiples sistemas en el plano sin sobrescribir otros elementos y editar cada sistema de forma independiente.
+- Al seleccionar un sistema, ofrecer parámetros de geometría generales (módulos, niveles, altura, profundidad, primera cota y paso entre niveles cuando aplique) y opciones específicas de su familia; la descripción generada debe reflejar la configuración guardada.
+- Permitir seleccionar y mover elementos con el cursor en planta, y cambiar sus parámetros en el inspector; familia, propiedades y posición deben sobrevivir a guardar, exportar e importar el proyecto.
+- Conservar las herramientas de pasillos, muelles, protecciones, cotas y anotaciones, además de configurar el cajetín (título, cliente, revisión, tolerancias, responsable) y la escala. Si la escala manual no cabe, advertir y no sustituirla en silencio.
 - Distinguir dimensiones de nave, geometría de rack, unidad y masa de carga, equipo de manutención y configuración del sistema.
 - Exportar plano imprimible en PDF, plano en DXF compatible con AutoCAD, memoria técnica en PDF y Word (.docx), BOM técnica y proyecto editable JSON.
 - La oferta/memoria PDF y Word incluirá una descripción del sistema basada en el escenario y geometría configurados, con campos desconocidos marcados como pendientes y sin inferir prestaciones no verificadas; permitirá añadir una descripción técnica editable.
@@ -31,6 +34,7 @@ Aplicación web en español para que el técnico prepare una oferta de diseño e
 
 ## Persistencia
 - Mantener guardado local, importación/exportación JSON, validación de límites/tipos, compatibilidad con proyectos anteriores y conservación del escenario, unidades, parámetros y trazabilidad de estimaciones.
+- Proyectos anteriores sin configuración familiar específica deben abrir con valores por defecto seguros; campos desconocidos (incluidas cargas y altura cuando la fuente la deja pendiente) no se convertirán en datos verificados por el dibujo.
 - La configuración de cajetín y escala pertenece al proyecto y se refleja en el PDF de plano.
 - Los documentos originales del ZIP permanecen fuera del bundle; solo se guardan metadatos/referencias y estado de revisión.
 
