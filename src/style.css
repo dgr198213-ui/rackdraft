@@ -5,3 +5,10 @@
 
 .project-name{background:transparent;border:0;border-bottom:1px dashed var(--line);color:inherit;font:600 13px Inter,system-ui,sans-serif;min-width:220px}
 .catalog-load{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:12px}
+
+#drawingCanvas:not([data-view="Planta"]):not(:not([data-view])) > :not(defs):not(#components-layer):not(.canvas-bg){display:none}
+.room-outline{fill:none;stroke:#8fa6ae;stroke-width:5}
+.room-tools{display:flex;gap:6px;align-items:center;font-size:12px}
+.room-tools input{width:70px}
+.room-tools input,.catalog-load input:not([type=file]){background:transparent;border:1px solid var(--line);color:inherit;padding:3px 6px}
+#roomStatus.warn{color:#f0a34b}

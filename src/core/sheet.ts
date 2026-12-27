@@ -1,0 +1,41 @@
+// Lámina A3 apaisada (420 × 297 mm) con cajetín, leyenda y escala normalizada.
+import { bounds, toSvg, type Layer, type Prim } from './drawing';
+
+export const SCALES = [20, 50, 100, 200, 500, 1000, 2000];
+const AREA = { x: 14, y: 14, w: 392, h: 218 };
+const TEXT_PAPER_MM = 2.5;
+export interface SheetMeta { project: string; client: string; revision: string; tolerance: string; title: string; date: string; warning: string; }
+
+export function chooseScale(prims: Prim[]): number | null {
+  return SCALES.find(s => { const b = bounds(prims, 4 * s); return b.w / s <= AREA.w && b.h / s <= AREA.h; }) ?? null;
+}
+
+const COLORS: Record<Layer, string> = { NAVE: '#555', ESTRUCTURA: '#111', CELOSIA: '#777', COTAS: '#0b5fa5', CIRCULACION: '#0a7d77', SEGURIDAD: '#a86b00', ANOTACIONES: '#222' };
+const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const txt = (x: number, y: number, v: string, size = 3, extra = '') => `<text x="${x}" y="${y}" font-family="Arial, sans-serif" font-size="${size}" fill="#111" ${extra}>${xml(v)}</text>`;
+const short = (v: string, n: number) => (v.length > n ? `${v.slice(0, n - 1)}…` : v);
+
+export function sheetSvg(prims: Prim[], meta: SheetMeta): string {
+  const scale = chooseScale(prims);
+  if (!scale) throw new Error('El dibujo no cabe en A3 ni a escala 1:2000.');
+  const b = bounds(prims, 4 * scale);
+  const dx = AREA.x + (AREA.w - b.w / scale) / 2 - b.x / scale;
+  const dy = AREA.y + (AREA.h - b.h / scale) / 2 - b.y / scale;
+  const legend = (['ESTRUCTURA', 'CELOSIA', 'COTAS', 'CIRCULACION', 'SEGURIDAD', 'NAVE'] as Layer[]).map((layer, i) => {
+    const x = 16 + (i % 3) * 55, y = 254 + Math.floor(i / 3) * 10;
+    const names: Record<string, string> = { ESTRUCTURA: 'Estructura', CELOSIA: 'Celosía (esquema)', COTAS: 'Cotas en mm', CIRCULACION: 'Circulación', SEGURIDAD: 'Seguridad', NAVE: 'Nave / suelo' };
+    return `<line x1="${x}" y1="${y}" x2="${x + 10}" y2="${y}" stroke="${COLORS[layer]}" stroke-width="0.8"/>${txt(x + 13, y + 1, names[layer])}`;
+  }).join('');
+  // Símbolo de proyección de primer diedro: tronco de cono y, a su derecha, los círculos.
+  const symbol = '<g fill="none" stroke="#111" stroke-width="0.35"><path d="M372 273 L384 270 V282 L372 279 Z"/><circle cx="394" cy="276" r="6"/><circle cx="394" cy="276" r="3"/></g>';
+  const block = `<g fill="none" stroke="#111" stroke-width="0.35"><rect x="220" y="236" width="190" height="51"/><path d="M220 249 H410 M220 261 H410 M220 274 H360 M360 261 V287 M300 261 V287"/></g>`
+    + txt(223, 245, short(meta.project, 55), 5) + txt(223, 253, 'Plano') + txt(223, 259, short(meta.title, 70), 4)
+    + txt(363, 253, 'Cliente') + txt(363, 259, short(meta.client || '—', 26))
+    + txt(223, 265, 'Escala') + txt(223, 272, `1:${scale} (A3)`, 4) + txt(303, 265, 'Fecha') + txt(303, 272, meta.date, 4)
+    + txt(223, 278, 'Revisión') + txt(223, 284, short(meta.revision || '—', 30)) + txt(303, 278, 'Tolerancias') + txt(303, 284, short(meta.tolerance || 'Sin definir', 30))
+    + txt(363, 265, 'Primer diedro') + symbol;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297">`
+    + '<rect x="0" y="0" width="420" height="297" fill="#fff"/><rect x="10" y="10" width="400" height="277" fill="none" stroke="#111" stroke-width="0.7"/>'
+    + `<g transform="translate(${dx} ${dy}) scale(${1 / scale})">${toSvg(prims, TEXT_PAPER_MM * scale, COLORS)}</g>`
+    + txt(16, 244, 'Leyenda', 4) + legend + txt(16, 282, meta.warning, 3.2, 'font-weight="bold"') + block + '</svg>';
+}
