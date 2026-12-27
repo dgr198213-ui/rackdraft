@@ -391,6 +391,7 @@ function flatMarkup(c) {
     return `<g class="component annotation-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${esc(c.label)}</title><rect class="component-hit" x="${box.x - 8}" y="${box.y - 8}" width="${Math.max(150, box.w + 16)}" height="${Math.max(32, box.h + 16)}"/><circle cx="${cx}" cy="${cy}" r="9" fill="#1b282e" stroke="#f0a34b" stroke-width="1.5"/><text x="${cx}" y="${cy + 3}" text-anchor="middle" fill="#f0a34b" font-family="monospace" font-size="9">N</text><path d="M${cx + 9} ${cy} H${box.x + 24}" stroke="#c28d4c" stroke-width="1"/><text x="${box.x + 28}" y="${cy + 4}" fill="#e9b15d" font-family="Inter, sans-serif" font-size="11">${esc(c.label)}</text><text x="${box.x + 28}" y="${cy + 17}" fill="#82969a" font-family="monospace" font-size="8">${esc(c.code)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${box.x - 3}" y="${box.y - 3}" width="${Math.max(155, box.w + 6)}" height="${Math.max(37, box.h + 6)}"/>` : ''}</g>`;
   }
   if (c.type === 'rack') {
+    if (state.view === 'Planta') return planRackMarkup(c, selectedClass);
     const dimensions = componentDimensions(c);
     const colW = c.w / c.bays;
     let pallets = '';
@@ -418,6 +419,24 @@ function flatMarkup(c) {
   }
   if (c.type === 'dock') return `<g class="component dock-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="dock-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="2"/><path d="M${c.x+c.w*.15} ${c.y+c.h*.16} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.31} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.46} H${c.x+c.w*.85}"/><path class="dock-arrow" d="M${c.x+c.w/2} ${c.y+c.h*.82} v-${c.h*.22} m0 0 -8 8 m8-8 8 8"/><text x="${c.x+c.w/2}" y="${c.y+c.h*.9}" text-anchor="middle">MUELLE</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
   return `<g class="component guard-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="guard-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/><path d="M${c.x+c.w*.22} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.5} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.78} ${c.y+c.h*.17}v${c.h*.66}"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle">PROTECCIÓN</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
+}
+
+function planRackMarkup(c, selectedClass) {
+  const box = componentViewBox(c);
+  const dimensions = componentDimensions(c);
+  const modules = Math.max(1, Number(c.bays) || 1);
+  const moduleLines = Array.from({ length: modules - 1 }, (_, i) => {
+    const x = box.x + box.w * (i + 1) / modules;
+    return `<path d="M${x} ${box.y + 3} V${box.y + box.h - 3}" class="rack-plan-module"/>`;
+  }).join('');
+  const doubleRow = c.backToBack === true && box.h > 8;
+  const middle = box.y + box.h / 2;
+  const rowLines = doubleRow
+    ? `<path d="M${box.x + 3} ${middle} H${box.x + box.w - 3}" class="rack-plan-row"/><path d="M${box.x + 3} ${middle - 2} H${box.x + box.w - 3} M${box.x + 3} ${middle + 2} H${box.x + box.w - 3}" class="rack-plan-backgap"/>`
+    : `<path d="M${box.x + 4} ${box.y + box.h / 2} H${box.x + box.w - 4}" class="rack-plan-row"/>`;
+  const labelY = Math.max(12, box.y - 8);
+  const label = `${esc(c.code)} · ${esc(engineeringSystemNames[c.systemType] || 'Convencional')} · ${modules} mod. · ${dimensions.lengthMm} × ${dimensions.depthMm} mm`;
+  return `<g class="component rack-component rack-plan-component${selectedClass}" data-id="${c.id}" style="--system-color:${esc(c.color || '#d18a3e')}" tabindex="0" role="button" aria-label="${label}"><title>${label} · huella en planta</title><rect class="component-hit" x="${box.x - 8}" y="${box.y - 8}" width="${box.w + 16}" height="${box.h + 16}"/><rect class="rack-plan-footprint" x="${box.x}" y="${box.y}" width="${box.w}" height="${box.h}" rx="2"/><path class="rack-plan-centerline" d="M${box.x + 2} ${box.y + box.h / 2} H${box.x + box.w - 2}"/>${moduleLines}${rowLines}<rect class="component-label-bg" x="${box.x + 4}" y="${labelY - 16}" width="${Math.min(box.w - 8, Math.max(132, label.length * 4.2))}" height="15" rx="2"/><text class="component-label" x="${box.x + 9}" y="${labelY - 5}">${label}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${box.x - 10}" y="${box.y - 10}" width="${box.w + 20}" height="${box.h + 20}"/><circle class="handle" cx="${box.x - 10}" cy="${box.y - 10}" r="4"/><circle class="handle" cx="${box.x + box.w + 10}" cy="${box.y + box.h + 10}" r="4"/>` : ''}</g>`;
 }
 
 function renderDimension() {

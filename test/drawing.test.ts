@@ -20,6 +20,16 @@ describe('alzado y perfil', () => {
 });
 
 describe('planta y lámina', () => {
+  test('representa la huella superior con divisiones de módulos y fila doble', () => {
+    const plan = planView([{ ...item, rotated: false, xMm: 1000, yMm: 2000, wMm: 8460, hMm: 2450, backToBack: true }], null);
+    const lines = plan.filter((primitive): primitive is Extract<typeof primitive, { t: 'line' }> => primitive.t === 'line');
+    expect(lines).toEqual(expect.arrayContaining([
+      expect.objectContaining({ x1: 1000, y1: 2000, x2: 9460, y2: 2000 }),
+      expect.objectContaining({ x1: 1000, y1: 4450, x2: 1000, y2: 2000 }),
+      expect.objectContaining({ x1: 1000, y1: 3100, x2: 9460, y2: 3100 }),
+    ]));
+    expect(lines.length).toBeGreaterThanOrEqual(10);
+  });
   test('avisa de lo que queda fuera de la nave', () => {
     expect(outsideRoom([item], { lengthMm: 20000, widthMm: 9000 })).toEqual(['R-01']);
     expect(outsideRoom([item], { lengthMm: 20000, widthMm: 10000 })).toEqual([]);

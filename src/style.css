@@ -43,3 +43,12 @@
 .layer-row[aria-pressed="false"] { opacity: .45; }
 .color-row input[type="color"] { width: 28px; height: 22px; padding: 2px; border: 1px solid #33464c; background: #101a1f; cursor: pointer; }
 .rack-component .rack-frame, .rack-component .rack-brace { stroke: var(--system-color); }
+
+
+/* Planta superior de racks: huella, módulos y filas, no alzado frontal. */
+.rack-plan-component .rack-plan-footprint{fill:rgba(209,138,62,.16);stroke:var(--system-color);stroke-width:2.2}
+.rack-plan-component .rack-plan-module{stroke:#f2c17f;stroke-width:1;stroke-dasharray:3 2;opacity:.9}
+.rack-plan-component .rack-plan-row{stroke:#e6a955;stroke-width:1.2;opacity:.85}
+.rack-plan-component .rack-plan-centerline{stroke:#7b8581;stroke-width:.7;stroke-dasharray:2 4;opacity:.6}
+.rack-plan-component .rack-plan-backgap{stroke:#172329;stroke-width:2.5;opacity:.9}
+.rack-plan-component.selected .rack-plan-footprint{fill:rgba(240,163,75,.24)}
