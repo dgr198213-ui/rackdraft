@@ -65,16 +65,18 @@ export function renderTechnicalReportHtml(model: TechnicalReportModel): string {
   const { summary, scenario, date } = model;
   const estimate = scenario.estimate;
   const estimatedUnitsLabel = scenario.loadUnitLabel === 'bandeja' ? 'Bandejas estimadas por nivel' : 'Posiciones estimadas por nivel';
-  const recommended = estimate.recommendedLevelReference
-    ? `${fmt(estimate.recommendedLevelReference.kgPerLevel)} kg/nivel · referencia candidata ${estimate.recommendedLevelReference.model} (no validada; confirmar modelo y compatibilidad con fabricante)`
-    : 'No disponible: la extracción no ofrece una tabla de nivel con coincidencia exacta para esta configuración.';
+  const reference = estimate.referenceCandidate;
+  const documentaryReference = reference
+    ? `${fmt(reference.valueKg)} kg · ${reference.basisLabel} · candidata ${reference.model} (no validada)`
+    : 'Sin coincidencia exacta con tabla candidata.';
   const estimateRows = [
     [estimatedUnitsLabel, fmt(estimate.unitsPerLevel), 'Estimación geométrica'],
     ['Carga de mercancía solicitada por unidad/bandeja', scenario.declaredLoadPerUnit == null ? 'Sin dato' : `${fmt(scenario.declaredLoadPerUnit)} kg/${scenario.loadUnitLabel}`, 'Dato de entrada del técnico'],
     ['Carga de mercancía solicitada por nivel', estimate.requestedGoodsKgPerLevel == null ? 'Pendiente' : `${fmt(estimate.requestedGoodsKgPerLevel)} kg/nivel`, estimate.formula],
     ['Carga de mercancía solicitada total', estimate.requestedGoodsTotalKg == null ? 'Pendiente' : `${fmt(estimate.requestedGoodsTotalKg)} kg`, 'Suma geométrica de niveles; no capacidad resistente'],
-    ['Máximo de referencia por nivel', recommended, estimate.recommendedLevelReference ? `${estimate.recommendedLevelReference.source}. ${estimate.recommendedLevelReference.conditions}` : 'No se deriva capacidad de fabricante ni se propone una capacidad estructural.'],
+    ['Referencia documental (no validada)', documentaryReference, reference ? `${reference.sourcePath} · ${reference.tableTitle}. ${reference.conditions} ${reference.limitations}` : 'No se deriva capacidad de fabricante ni se propone una capacidad estructural.'],
     ['Capacidad admisible del sistema', 'Pendiente de fabricante e ingeniería', 'No calculada por RackDraft'],
+    ['Cálculo estructural APR', 'Motor no implementado ni validado', 'No se han comprobado resistencia, estabilidad, deformación, uniones, anclajes ni losa'],
     ['Masa propia de estructura', 'Pendiente de fuente compatible', 'No se confunde con masa de mercancía'],
   ];
   const scenarioRows = [
@@ -137,15 +139,16 @@ const wordTable = (headers: string[], rows: string[][]) => new Table({
 export async function buildTechnicalReportDocx(model: TechnicalReportModel): Promise<Blob> {
   const { summary, scenario } = model;
   const estimate = scenario.estimate;
-  const ref = estimate.recommendedLevelReference;
+  const ref = estimate.referenceCandidate;
   const estimatedUnitsLabel = scenario.loadUnitLabel === 'bandeja' ? 'Bandejas estimadas por nivel' : 'Posiciones estimadas por nivel';
   const estimateRows = [
     [estimatedUnitsLabel, fmt(estimate.unitsPerLevel), 'Estimación geométrica'],
     ['Carga declarada por unidad/bandeja', scenario.declaredLoadPerUnit == null ? 'Sin dato' : `${fmt(scenario.declaredLoadPerUnit)} kg/${scenario.loadUnitLabel}`, 'Entrada del técnico'],
     ['Carga solicitada por nivel', estimate.requestedGoodsKgPerLevel == null ? 'Pendiente' : `${fmt(estimate.requestedGoodsKgPerLevel)} kg/nivel`, estimate.formula],
     ['Carga solicitada total', estimate.requestedGoodsTotalKg == null ? 'Pendiente' : `${fmt(estimate.requestedGoodsTotalKg)} kg`, 'Derivación geométrica'],
-    ['Máximo de referencia por nivel', ref ? `${fmt(ref.kgPerLevel)} kg/nivel · referencia candidata ${ref.model} · no validada; confirmar modelo y compatibilidad con fabricante` : 'Pendiente: sin coincidencia exacta con tabla', ref ? `${ref.source}. ${ref.conditions}` : 'No se deriva capacidad de fabricante.'],
+    ['Referencia documental (no validada)', ref ? `${fmt(ref.valueKg)} kg · ${ref.basisLabel} · candidata ${ref.model}` : 'Pendiente: sin coincidencia exacta con tabla', ref ? `${ref.sourcePath} · ${ref.tableTitle}. ${ref.conditions} ${ref.limitations}` : 'No se deriva capacidad de fabricante.'],
     ['Capacidad admisible', 'Pendiente de fabricante e ingeniería', 'No calculada'],
+    ['Cálculo estructural APR', 'Motor no implementado ni validado', 'No se han comprobado resistencia, estabilidad, deformación, uniones, anclajes ni losa'],
     ['Masa propia de estructura', 'Pendiente', 'No se confunde con mercancía'],
   ];
   const scenarioRows = [

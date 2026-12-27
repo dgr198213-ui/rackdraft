@@ -33,13 +33,14 @@ describe('escenario geométrico y carga solicitada', () => {
   test('la fórmula de unidades transversales es geométrica, no capacidad admisible', () => {
     expect(unitsAcross(2700, 800, 75)).toBe(3);
     expect(unitsAcross(2699, 800, 75)).toBe(2);
+    expect(unitsAcross(800, 800, 75)).toBeNull();
     expect(levelLoadKg(3, 1, 1000)).toBe(3000);
   });
 });
 
 describe('estimaciones preliminares por nivel', () => {
   const base = {
-    systemId: 'convencional', lengthMm: 2700, depthMm: 1100, levels: 4, modules: 2,
+    systemId: 'convencional', lengthMm: 2700, depthMm: 1250, levels: 4, modules: 2,
     layout: 'doble' as const, unitWidthMm: 800, unitDepthMm: 1200, loadPerUnitKg: 1000, clearanceMm: 75,
   };
   test('calcula demanda de mercancía por nivel y total desde geometría declarada', () => {
@@ -59,19 +60,27 @@ describe('estimaciones preliminares por nivel', () => {
     expect(result.methodNote).toMatch(/una bandeja por módulo/);
     expect(result.admissibleCapacityKg).toBeNull();
   });
-  test('emite referencia SP-1 solo con coincidencia exacta y pendiente de confirmación', () => {
+  test('conserva SP-1 solo como referencia documental y no le atribuye kg/nivel', () => {
     const exact = estimateEngineeringLoad({ ...base, systemId: 'media', lengthMm: 900, depthMm: 450, levels: 4, modules: 2, loadPerUnitKg: null });
     const near = estimateEngineeringLoad({ ...base, systemId: 'media', lengthMm: 901, depthMm: 450 });
-    expect(exact.recommendedLevelReference).toMatchObject({ model: 'SP-1', kgPerLevel: 300, status: 'referencia_documental_no_validada' });
-    expect(exact.recommendedLevelReference?.conditions).toMatch(/coincidencia exacta/i);
-    expect(near.recommendedLevelReference).toBeNull();
+    expect(exact.referenceCandidate).toMatchObject({ model: 'SP-1', valueKg: 300, basisLabel: 'alcance kg/nivel o kg/bandeja pendiente' });
+    expect(exact.referenceCandidate?.sourcePath).toBe('Manuales_Tecnicos_Sistemas/Manual Técnico SP1- SP2.doc');
+    expect(exact.referenceCandidate?.conditions).toMatch(/coincidencia candidata exacta/i);
+    expect(near.referenceCandidate).toBeNull();
     expect(exact.admissibleCapacityKg).toBeNull();
   });
   test('emite referencia SP-2 exacta y no intercambia tablas entre familias', () => {
     const exact = estimateEngineeringLoad({ ...base, systemId: 'ligera', lengthMm: 1800, depthMm: 600 });
     const wrongFamily = estimateEngineeringLoad({ ...base, systemId: 'compacta', lengthMm: 1800, depthMm: 600 });
-    expect(exact.recommendedLevelReference).toMatchObject({ model: 'SP-2', kgPerLevel: 550 });
-    expect(wrongFamily.recommendedLevelReference).toBeNull();
+    expect(exact.referenceCandidate).toMatchObject({ model: 'SP-2', valueKg: 550, basisLabel: 'kg/nivel según título de tabla' });
+    expect(wrongFamily.referenceCandidate).toBeNull();
+  });
+  test('no fuerza posiciones ni carga positiva cuando la unidad no cabe', () => {
+    const result = estimateEngineeringLoad({ ...base, depthMm: 1100 });
+    expect(result.unitsPerLevel).toBeNull();
+    expect(result.requestedGoodsKgPerLevel).toBeNull();
+    expect(result.pendingReason).toMatch(/no cabe/i);
+    expect(result.admissibleCapacityKg).toBeNull();
   });
 });
 

@@ -17,7 +17,7 @@ function reportModel(systemId = 'media', loadUnitLabel = 'posición'): Technical
     loadPerUnitKg: 500,
     clearanceMm: 75,
   });
-  const summary = buildTechnicalSummary('Nave <demo>', [], 52);
+  const summary = buildTechnicalSummary('Nave <demo>', [], 52, estimate);
   return {
     projectName: 'Nave <demo>', date: '27/12/2026', summary,
     systemDescription: 'Sistema demo; demanda no equivale a capacidad resistente.',
@@ -34,11 +34,13 @@ function reportModel(systemId = 'media', loadUnitLabel = 'posición'): Technical
 }
 
 describe('exportación común de memoria técnica', () => {
-  test('HTML escapa el proyecto y expresa una tabla solo como candidata no validada', () => {
+  test('HTML escapa el proyecto y expresa SP-1 como referencia documental, no como capacidad', () => {
     const html = renderTechnicalReportHtml(reportModel());
     expect(html).toContain('Nave &lt;demo&gt;');
-    expect(html).toContain('referencia candidata SP-1');
+    expect(html).toContain('Referencia documental (no validada)');
+    expect(html).toContain('alcance kg/nivel o kg/bandeja pendiente');
     expect(html).toContain('Capacidad admisible del sistema');
+    expect(html).toContain('Motor no implementado ni validado');
     expect(html).toContain('no es cálculo estructural validado');
   });
 

@@ -1,4 +1,5 @@
 import { unitsAcross } from './rules';
+import { documentaryLoadReferenceFor, type DocumentaryLoadReference } from './technical-data-registry';
 
 export interface LoadEstimateInput {
   systemId: string;
@@ -13,14 +14,6 @@ export interface LoadEstimateInput {
   clearanceMm: number;
 }
 
-export interface LevelReference {
-  model: 'SP-1' | 'SP-2';
-  kgPerLevel: number;
-  source: string;
-  conditions: string;
-  status: 'referencia_documental_no_validada';
-}
-
 export interface LoadEstimate {
   unitsPerLevel: number | null;
   estimatedPositions: number | null;
@@ -28,12 +21,10 @@ export interface LoadEstimate {
   requestedGoodsTotalKg: number | null;
   formula: string;
   methodNote: string;
-  recommendedLevelReference: LevelReference | null;
+  referenceCandidate: DocumentaryLoadReference | null;
   admissibleCapacityKg: null;
+  pendingReason: string | null;
 }
-
-const SP1: Record<number, number> = { 750: 400, 900: 300, 1050: 250, 1266: 180 };
-const SP2: Record<number, number> = { 1500: 700, 1800: 550, 2100: 400 };
 
 /**
  * Estima demanda de mercancía por nivel desde la geometría declarada. No calcula resistencia.
@@ -43,36 +34,41 @@ const SP2: Record<number, number> = { 1500: 700, 1800: 550, 2100: 400 };
 export function estimateEngineeringLoad(input: LoadEstimateInput): LoadEstimate {
   const mobile = input.systemId === 'movil';
   const dimensionsOk = [input.lengthMm, input.depthMm, input.levels, input.modules]
-    .every(value => Number.isFinite(value) && value > 0);
+    .every(value => Number.isFinite(value) && value > 0)
+    && Number.isInteger(input.levels) && Number.isInteger(input.modules);
   const unitsAcrossPerBay = dimensionsOk && !mobile
     ? unitsAcross(input.lengthMm, input.unitWidthMm, input.clearanceMm)
     : null;
-  const unitsDeep = dimensionsOk && !mobile
-    ? Math.max(1, Math.floor(input.depthMm / (input.unitDepthMm + 40)))
+  const unitDepthOk = Number.isFinite(input.unitDepthMm) && input.unitDepthMm > 0;
+  const unitsDeep = dimensionsOk && !mobile && unitDepthOk
+    ? Math.floor(input.depthMm / (input.unitDepthMm + 40))
     : null;
   // Para archivo móvil se supone una bandeja por módulo y nivel. No se multiplica por caras;
   // el manual IM-55 no permite inferir el número de bandejas por cara del escenario.
-  const unitsPerLevel = !dimensionsOk ? null : mobile
+  const geometryFits = mobile || (unitsAcrossPerBay != null && unitsDeep != null && unitsDeep > 0);
+  const unitsPerLevel = !dimensionsOk || !geometryFits ? null : mobile
     ? input.modules
-    : (unitsAcrossPerBay ?? 0) * (unitsDeep ?? 0) * input.modules * (input.layout === 'doble' ? 2 : 1);
+    : unitsAcrossPerBay! * unitsDeep! * input.modules * (input.layout === 'doble' ? 2 : 1);
   const estimatedPositions = unitsPerLevel == null ? null : unitsPerLevel * input.levels;
-  const loadKnown = typeof input.loadPerUnitKg === 'number' && Number.isFinite(input.loadPerUnitKg) && input.loadPerUnitKg >= 0;
+  const loadKnown = typeof input.loadPerUnitKg === 'number' && Number.isFinite(input.loadPerUnitKg) && input.loadPerUnitKg > 0;
   const requestedGoodsKgPerLevel = unitsPerLevel != null && loadKnown ? unitsPerLevel * input.loadPerUnitKg! : null;
   const requestedGoodsTotalKg = requestedGoodsKgPerLevel == null ? null : requestedGoodsKgPerLevel * input.levels;
-  const exactDepth = input.systemId === 'media' || input.systemId === 'ligera';
-  const isSp1 = exactDepth && Object.hasOwn(SP1, input.lengthMm) && [300, 450, 600].includes(input.depthMm);
-  const isSp2 = exactDepth && Object.hasOwn(SP2, input.lengthMm) && [450, 600, 750, 900].includes(input.depthMm);
-  const recommendedLevelReference: LevelReference | null = isSp1
-    ? { model: 'SP-1', kgPerLevel: SP1[input.lengthMm], source: 'Manual Técnico SP1-SP2 · tabla “CARGAS PARA BANDEJAS SP-1”', conditions: `Longitud ${input.lengthMm} mm y fondo ${input.depthMm} mm, coincidencia exacta. El manual también cita máximo de 3.200 kg/módulo; ambos alcances no se suman ni sustituyen comprobación de fabricante.`, status: 'referencia_documental_no_validada' }
-    : isSp2
-      ? { model: 'SP-2', kgPerLevel: SP2[input.lengthMm], source: 'Manual Técnico SP1-SP2 · tabla “CARGAS POR NIVEL SP-2”', conditions: `Longitud ${input.lengthMm} mm y fondo ${input.depthMm} mm, coincidencia exacta. El manual también cita máximo de 5.500 kg/módulo; ambos alcances no se suman ni sustituyen comprobación de fabricante.`, status: 'referencia_documental_no_validada' }
-      : null;
+  const referenceCandidate = documentaryLoadReferenceFor(input.systemId, input.lengthMm, input.depthMm);
   const formula = mobile
     ? 'bandejas/nivel estimadas = módulos; carga solicitada/nivel = módulos × Q (kg/bandeja)'
     : 'posiciones/nivel estimadas = unidades a lo ancho × unidades en fondo × módulos × caras; carga solicitada/nivel = posiciones/nivel × Q (kg/unidad)';
   const methodNote = mobile
     ? 'Hipótesis geométrica de una bandeja por módulo y nivel, sin duplicar caras. Debe confirmarse número real de bandejas, caras, bandejas compartidas, modelo y chasis.'
     : 'Estimación geométrica con holgura transversal definida en el catálogo y 40 mm adicionales entre unidades en fondo. Revisar palet, apoyos, distribución, cara de carga y familia antes de ofertar.';
+  const pendingReason = !dimensionsOk
+    ? 'Geometría incompleta o no válida; la demanda por nivel queda pendiente.'
+    : !mobile && (!Number.isFinite(input.unitWidthMm) || input.unitWidthMm <= 0 || !unitDepthOk || !Number.isFinite(input.clearanceMm) || input.clearanceMm < 0)
+      ? 'Faltan dimensiones válidas de la unidad de carga o una holgura no negativa; la demanda por nivel queda pendiente.'
+      : !geometryFits
+        ? 'La unidad de carga no cabe con las holguras geométricas asumidas; revisar orientación, voladizo permitido y configuración antes de estimar posiciones.'
+        : !loadKnown
+          ? 'Falta una masa positiva declarada por unidad/bandeja; no se sustituye por cero.'
+          : null;
   return {
     unitsPerLevel,
     estimatedPositions,
@@ -80,7 +76,8 @@ export function estimateEngineeringLoad(input: LoadEstimateInput): LoadEstimate 
     requestedGoodsTotalKg,
     formula,
     methodNote,
-    recommendedLevelReference,
+    referenceCandidate,
     admissibleCapacityKg: null,
+    pendingReason,
   };
 }

@@ -1,4 +1,5 @@
 import type { LoadEstimate } from './engineering-estimates';
+import { CURRENT_STRUCTURAL_CALCULATION_STATUS, type StructuralCalculationStatus } from './technical-data-registry';
 
 export interface TechnicalComponent {
   type: string;
@@ -15,6 +16,7 @@ export interface TechnicalComponent {
 
 export interface TechnicalSummary {
   status: 'preliminar_pendiente_de_ingenieria';
+  structuralCalculationStatus: StructuralCalculationStatus;
   projectName: string;
   componentCount: number;
   rackCount: number;
@@ -42,20 +44,23 @@ export function buildTechnicalSummary(
   }
 
   const pending = [
+    'Cálculo estructural APR: motor no implementado ni validado; no se han comprobado resistencia, estabilidad, deformación, uniones, anclajes ni losa.',
     'Capacidad admisible de estantería: pendiente de documentación de fabricante aplicable y cálculo de ingeniería.',
     'Masa propia de estructura y masa de componentes: pendiente de masas verificables por modelo y configuración.',
     'Perfiles, material, acabado, uniones y accesorios: pendientes de selección de fabricante trazable.',
     'Anclajes, losa, estabilidad, gálibos y holguras: pendientes de revisión por ingeniería.',
   ];
+  if (engineeringLoad?.pendingReason) pending.unshift(engineeringLoad.pendingReason);
   if (engineeringLoad?.requestedGoodsKgPerLevel == null) {
     pending.unshift('Carga solicitada por nivel: pendiente de masa de unidad de carga o de bandeja y/o geometría aplicable.');
   }
-  if (!engineeringLoad?.recommendedLevelReference) {
-    pending.unshift('Máximo recomendado por nivel: no hay correspondencia exacta con una tabla de fabricante extraída; requiere selección de fabricante/modelo/configuración o una hipótesis de oferta que ingeniería confirme.');
+  if (!engineeringLoad?.referenceCandidate) {
+    pending.unshift('Referencia documental por nivel: no hay correspondencia exacta con una tabla candidata; requiere selección de fabricante/modelo/configuración y revisión.');
   }
 
   return {
     status: 'preliminar_pendiente_de_ingenieria',
+    structuralCalculationStatus: CURRENT_STRUCTURAL_CALCULATION_STATUS,
     projectName,
     componentCount: components.length,
     rackCount: racks.length,
