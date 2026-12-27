@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { rowDepthMm, rowLengthMm, type Row } from '../src/core/model';
 import { rowQuantities, totalQuantities } from '../src/core/bom';
-import { parseProject, serialize } from '../src/core/project';
+import { emptyMeta, parseProject, serialize } from '../src/core/project';
 import { levelLoadKg, unitsAcross } from '../src/core/rules';
+import { estimateEngineeringLoad } from '../src/core/engineering-estimates';
+import { buildTechnicalSummary } from '../src/core/technical-report';
 
 const row = (over: Partial<Row> = {}): Row => ({ code: 'R-01', systemType: 'convencional', bays: 4, bayClearMm: 2700, depthMm: 1100, levels: 4, backToBack: false, ...over });
 
@@ -13,23 +15,62 @@ describe('geometría', () => {
   });
 });
 
-describe('BOM', () => {
-  test('módulo suelto', () => {
-    expect(rowQuantities(row({ bays: 1 }))).toMatchObject({ uprights: 4, basePlates: 4, anchors: 8, beams: 8 });
+describe('BOM preliminar', () => {
+  test('módulo suelto conserva los recuentos geométricos y deja anclajes pendientes', () => {
+    expect(rowQuantities(row({ bays: 1 }))).toMatchObject({ uprights: 4, basePlates: 4, anchors: null, beams: 8 });
   });
-  test('fila de 4 módulos y 4 niveles', () => {
-    expect(rowQuantities(row())).toEqual({ frames: 5, uprights: 10, basePlates: 10, anchors: 20, beams: 32, connectors: 64, pins: 64 });
+  test('fila de 4 módulos y 4 niveles; no presupone anclajes universales', () => {
+    expect(rowQuantities(row())).toEqual({ frames: 5, uprights: 10, basePlates: 10, anchors: null, beams: 32, connectors: 64, pins: 64 });
   });
-  test('la doble fila duplica y otras tipologías no suman', () => {
+  test('la doble fila duplica las cantidades geométricas; otra tipología no usa este despiece', () => {
     expect(totalQuantities([row({ backToBack: true }), row({ systemType: 'cantilever' })]).beams).toBe(64);
+    expect(totalQuantities([row()]).anchors).toBeNull();
   });
 });
 
-describe('capacidad y carga', () => {
-  test('2700 mm admite 3 europalets y 2699 solo 2', () => {
+describe('escenario geométrico y carga solicitada', () => {
+  test('la fórmula de unidades transversales es geométrica, no capacidad admisible', () => {
     expect(unitsAcross(2700, 800, 75)).toBe(3);
     expect(unitsAcross(2699, 800, 75)).toBe(2);
     expect(levelLoadKg(3, 1, 1000)).toBe(3000);
+  });
+});
+
+describe('estimaciones preliminares por nivel', () => {
+  const base = {
+    systemId: 'convencional', lengthMm: 2700, depthMm: 1100, levels: 4, modules: 2,
+    layout: 'doble' as const, unitWidthMm: 800, unitDepthMm: 1200, loadPerUnitKg: 1000, clearanceMm: 75,
+  };
+  test('calcula demanda de mercancía por nivel y total desde geometría declarada', () => {
+    const result = estimateEngineeringLoad(base);
+    expect(result.unitsPerLevel).toBe(12);
+    expect(result.estimatedPositions).toBe(48);
+    expect(result.requestedGoodsKgPerLevel).toBe(12000);
+    expect(result.requestedGoodsTotalKg).toBe(48000);
+    expect(result.admissibleCapacityKg).toBeNull();
+  });
+  test('móvil usa bandejas por hipótesis de módulo, ignora duplicación de caras y no trata Q ausente como cero', () => {
+    const result = estimateEngineeringLoad({ ...base, systemId: 'movil', lengthMm: 1219, depthMm: 400, levels: 6, modules: 2, layout: 'doble', loadPerUnitKg: null });
+    expect(result.unitsPerLevel).toBe(2);
+    expect(result.estimatedPositions).toBe(12);
+    expect(result.requestedGoodsKgPerLevel).toBeNull();
+    expect(result.requestedGoodsTotalKg).toBeNull();
+    expect(result.methodNote).toMatch(/una bandeja por módulo/);
+    expect(result.admissibleCapacityKg).toBeNull();
+  });
+  test('emite referencia SP-1 solo con coincidencia exacta y pendiente de confirmación', () => {
+    const exact = estimateEngineeringLoad({ ...base, systemId: 'media', lengthMm: 900, depthMm: 450, levels: 4, modules: 2, loadPerUnitKg: null });
+    const near = estimateEngineeringLoad({ ...base, systemId: 'media', lengthMm: 901, depthMm: 450 });
+    expect(exact.recommendedLevelReference).toMatchObject({ model: 'SP-1', kgPerLevel: 300, status: 'referencia_documental_no_validada' });
+    expect(exact.recommendedLevelReference?.conditions).toMatch(/coincidencia exacta/i);
+    expect(near.recommendedLevelReference).toBeNull();
+    expect(exact.admissibleCapacityKg).toBeNull();
+  });
+  test('emite referencia SP-2 exacta y no intercambia tablas entre familias', () => {
+    const exact = estimateEngineeringLoad({ ...base, systemId: 'ligera', lengthMm: 1800, depthMm: 600 });
+    const wrongFamily = estimateEngineeringLoad({ ...base, systemId: 'compacta', lengthMm: 1800, depthMm: 600 });
+    expect(exact.recommendedLevelReference).toMatchObject({ model: 'SP-2', kgPerLevel: 550 });
+    expect(wrongFamily.recommendedLevelReference).toBeNull();
   });
 });
 
@@ -46,6 +87,15 @@ describe('proyecto', () => {
     expect(again.migrated).toBe(false);
     expect(again.components).toEqual(first);
   });
+  test('conserva los datos editables del cajetín al serializar y abrir', () => {
+    const meta = { ...emptyMeta(), client: 'Cliente demo', sheetTitle: 'Implantación norte', author: 'Técnica', scale: 200 };
+    expect(parseProject(serialize(parseProject(old).components, 'Nave', meta)).meta).toEqual(meta);
+  });
+  test('rechaza una escala de cajetín no normalizada', () => {
+    const saved = JSON.parse(serialize(parseProject(old).components));
+    saved.scale = 75;
+    expect(() => parseProject(JSON.stringify(saved))).toThrow(/escala del cajetín/);
+  });
   test('rechaza datos corruptos', () => {
     expect(() => parseProject('{"schemaVersion":2,"components":[{}]}')).toThrow();
   });
@@ -58,5 +108,44 @@ describe('archivo de proyecto', () => {
     expect(out.name).toBe('Nave ‹1›');
     expect(out.components[0]).toMatchObject({ code: '‹img src=x›', label: 'a”b', color: '#f2a65a' });
     expect(parseProject(serialize(out.components, out.name)).name).toBe('Nave ‹1›');
+  });
+});
+
+describe('memoria técnica preliminar', () => {
+  test('mantiene las cargas declaradas separadas de capacidad admisible y masa estructural', () => {
+    const summary = buildTechnicalSummary('Nave norte', [
+      { type: 'rack', code: 'R-01', systemType: 'convencional', loadPerLevelKg: 1000 },
+      { type: 'aisle', code: 'PA-01' },
+      { type: 'rack', code: 'R-02', systemType: 'cantilever', loadPerLevelKg: null },
+    ], 52);
+    expect(summary.rackCount).toBe(2);
+    expect(summary.familyCounts).toEqual({ convencional: 1, cantilever: 1 });
+    expect(summary.declaredLoads).toEqual([{ code: 'R-01', kgPerLevel: 1000 }]);
+    expect(summary.admissibleLoadKg).toBeNull();
+    expect(summary.structureMassKg).toBeNull();
+    expect(summary.pending.length).toBeGreaterThan(0);
+  });
+});
+
+
+describe('persistencia del escenario preliminar', () => {
+  const item = { id: 'rack-a', type: 'rack', layer: 'estructura', code: 'R-01', label: 'Rack', levels: 3, x: 0, y: 0, w: 50, h: 50, bays: 2, lengthMm: 2700, depthMm: 1100, loadPerLevelKg: null };
+  const engineering = { systemId: 'convencional', category: 'todos', view: 'triple', params: { L: 2700, H: 7500, P: 1100, N: 4, M: 4, Q: null, unit: 'europalet', equip: 'retractil', layout: 'doble' }, layers: { steel: true, dims: true, loads: true, equip: true, safety: true, grid: true } };
+  test('conserva escenario y carga mercancía sin tratarla como dato estructural', () => {
+    const saved = serialize([item], 'Nave', undefined, engineering);
+    const out = parseProject(saved);
+    expect(out.engineering?.params).toEqual(engineering.params);
+    expect(out.components[0].loadPerLevelKg).toBeNull();
+  });
+  test('conserva la estantería móvil archivística con carga y altura todavía pendientes', () => {
+    const archive = { ...engineering, systemId: 'movil', params: { L: 1219, H: null, P: 400, N: 6, M: 2, Q: null, unit: 'archivo', equip: 'manual', layout: 'doble' } };
+    const out = parseProject(serialize([item], 'Archivo', undefined, archive));
+    expect(out.engineering?.systemId).toBe('movil');
+    expect(out.engineering?.params).toEqual(archive.params);
+  });
+  test('rechaza una carga de escenario con tipo incorrecto', () => {
+    const saved = JSON.parse(serialize([item], 'Nave', undefined, engineering));
+    saved.engineering.params.Q = '1000';
+    expect(() => parseProject(JSON.stringify(saved))).toThrow(/escenario de ingeniería/);
   });
 });

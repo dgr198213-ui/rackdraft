@@ -1,0 +1,998 @@
+{
+  "schemaVersion": 1,
+  "archive": "NORMATIVA.zip",
+  "sourceCount": 52,
+  "notice": "Inventario de metadatos; los documentos originales no se incluyen en la aplicación. Ningún valor de carga o masa queda aprobado por aparecer aquí.",
+  "sources": [
+    {
+      "path_in_archive": "NORMATIVA/Base legal Validación uso seguro Almacenaje.pdf",
+      "file_name": "Base legal Validación uso seguro Almacenaje.pdf",
+      "format": "pdf",
+      "size_bytes": 53590,
+      "archive_timestamp": [
+        2013,
+        1,
+        17,
+        16,
+        25,
+        42
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/EV-005_INSST_NTP_618.pdf",
+      "file_name": "EV-005_INSST_NTP_618.pdf",
+      "format": "pdf",
+      "size_bytes": 564801,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        4
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/EV-006_INSST_NTP_852.pdf",
+      "file_name": "EV-006_INSST_NTP_852.pdf",
+      "format": "pdf",
+      "size_bytes": 1045400,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        8
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/EV-007_FEM_ERF_Bulletin_02.pdf",
+      "file_name": "EV-007_FEM_ERF_Bulletin_02.pdf",
+      "format": "pdf",
+      "size_bytes": 1581415,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        6
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/NORMA 58014.msg",
+      "file_name": "NORMA 58014.msg",
+      "format": "msg",
+      "size_bytes": 244736,
+      "archive_timestamp": [
+        2013,
+        12,
+        23,
+        9,
+        40,
+        40
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/ntp_618.pdf",
+      "file_name": "ntp_618.pdf",
+      "format": "pdf",
+      "size_bytes": 623233,
+      "archive_timestamp": [
+        2013,
+        5,
+        13,
+        14,
+        14,
+        12
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA/UNE_58014=2012.pdf",
+      "file_name": "UNE_58014=2012.pdf",
+      "format": "pdf",
+      "size_bytes": 183421,
+      "archive_timestamp": [
+        2013,
+        12,
+        23,
+        9,
+        40,
+        28
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE-EN_15512=2021+A1=2024.pdf",
+      "file_name": "UNE-EN_15512=2021+A1=2024.pdf",
+      "format": "pdf",
+      "size_bytes": 5943692,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        20,
+        6
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE-EN_15629=2009.pdf",
+      "file_name": "UNE-EN_15629=2009.pdf",
+      "format": "pdf",
+      "size_bytes": 687515,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        19,
+        58
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE-EN_ISO(IEC_17020=2012.pdf",
+      "file_name": "UNE-EN_ISO(IEC_17020=2012.pdf",
+      "format": "pdf",
+      "size_bytes": 287792,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        20,
+        10
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE_58013=2016.pdf",
+      "file_name": "UNE_58013=2016.pdf",
+      "format": "pdf",
+      "size_bytes": 774410,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        19,
+        52
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE_58014=2025.pdf",
+      "file_name": "UNE_58014=2025.pdf",
+      "format": "pdf",
+      "size_bytes": 374150,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        20,
+        2
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "NORMATIVA ACTUALIZADA/UNE_58018=2022.pdf",
+      "file_name": "UNE_58018=2022.pdf",
+      "format": "pdf",
+      "size_bytes": 955404,
+      "archive_timestamp": [
+        2026,
+        12,
+        22,
+        12,
+        19,
+        56
+      ],
+      "role": "referencia_normativa_pendiente_de_verificacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/852 web.pdf",
+      "file_name": "852 web.pdf",
+      "format": "pdf",
+      "size_bytes": 1109836,
+      "archive_timestamp": [
+        2022,
+        3,
+        28,
+        14,
+        39,
+        0
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/DIN-0931.pdf",
+      "file_name": "DIN-0931.pdf",
+      "format": "pdf",
+      "size_bytes": 532948,
+      "archive_timestamp": [
+        2022,
+        4,
+        2,
+        14,
+        32,
+        40
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/NTP852.pdf",
+      "file_name": "NTP852.pdf",
+      "format": "pdf",
+      "size_bytes": 1045400,
+      "archive_timestamp": [
+        2022,
+        3,
+        5,
+        15,
+        28,
+        10
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/ntp_298.pdf",
+      "file_name": "ntp_298.pdf",
+      "format": "pdf",
+      "size_bytes": 346800,
+      "archive_timestamp": [
+        2022,
+        3,
+        31,
+        21,
+        27,
+        58
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/ntp_618 (1).pdf",
+      "file_name": "ntp_618 (1).pdf",
+      "format": "pdf",
+      "size_bytes": 564801,
+      "archive_timestamp": [
+        2022,
+        3,
+        31,
+        21,
+        27,
+        10
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/ntp_618.pdf",
+      "file_name": "ntp_618.pdf",
+      "format": "pdf",
+      "size_bytes": 623233,
+      "archive_timestamp": [
+        2013,
+        5,
+        13,
+        14,
+        14,
+        10
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/ntp_713.pdf",
+      "file_name": "ntp_713.pdf",
+      "format": "pdf",
+      "size_bytes": 385576,
+      "archive_timestamp": [
+        2013,
+        6,
+        18,
+        14,
+        8,
+        4
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/silo.tips_normativa-europea-en-sobre-sistemas-de-almacenaje-efectos-y-consecuencias-26-de-enero-2010.pdf",
+      "file_name": "silo.tips_normativa-europea-en-sobre-sistemas-de-almacenaje-efectos-y-consecuencias-26-de-enero-2010.pdf",
+      "format": "pdf",
+      "size_bytes": 1116753,
+      "archive_timestamp": [
+        2022,
+        3,
+        26,
+        0,
+        26,
+        22
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/UNE-EN_15635=2010 (Uso y Mantenimiento).pdf",
+      "file_name": "UNE-EN_15635=2010 (Uso y Mantenimiento).pdf",
+      "format": "pdf",
+      "size_bytes": 1191426,
+      "archive_timestamp": [
+        2014,
+        1,
+        21,
+        14,
+        45,
+        26
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "01_Normativa_y_NTP/UNE_58014=2012.pdf",
+      "file_name": "UNE_58014=2012.pdf",
+      "format": "pdf",
+      "size_bytes": 183421,
+      "archive_timestamp": [
+        2013,
+        12,
+        23,
+        18,
+        25,
+        46
+      ],
+      "role": "referencia_normativa_o_guia_pendiente_de_version",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/02 TABLA CARGAS CASTELLANO.pdf",
+      "file_name": "02 TABLA CARGAS CASTELLANO.pdf",
+      "format": "pdf",
+      "size_bytes": 675468,
+      "archive_timestamp": [
+        2023,
+        3,
+        31,
+        10,
+        0,
+        8
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/14ACCLES00 Anexo Tablas de Carga_Cantilever Ligero.pdf",
+      "file_name": "14ACCLES00 Anexo Tablas de Carga_Cantilever Ligero.pdf",
+      "format": "pdf",
+      "size_bytes": 465152,
+      "archive_timestamp": [
+        2024,
+        11,
+        13,
+        13,
+        2,
+        24
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "cantilever"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Biblioteca_documental_estanterias_APQ_v1.pdf",
+      "file_name": "Biblioteca_documental_estanterias_APQ_v1.pdf",
+      "format": "pdf",
+      "size_bytes": 55910,
+      "archive_timestamp": [
+        2026,
+        11,
+        21,
+        14,
+        3,
+        34
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/COMPENDIO TÉCNICO Y TABLAS DE CARGAS SEGÚN FABRICANTES Y NORMATIVA ESTRUCTURAL EN SISTEMAS DE ALMACENAMIENTO Y MANIPULACIÓN.pdf",
+      "file_name": "COMPENDIO TÉCNICO Y TABLAS DE CARGAS SEGÚN FABRICANTES Y NORMATIVA ESTRUCTURAL EN SISTEMAS DE ALMACENAMIENTO Y MANIPULACIÓN.pdf",
+      "format": "pdf",
+      "size_bytes": 345217,
+      "archive_timestamp": [
+        2026,
+        11,
+        27,
+        13,
+        36,
+        52
+      ],
+      "role": "material_secundario_requiere_contraste",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/dossier_estanterias_paletas_v1.pdf",
+      "file_name": "dossier_estanterias_paletas_v1.pdf",
+      "format": "pdf",
+      "size_bytes": 397932,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        12
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "convencional"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/EV-001_Mecalux_catalogo_APR.pdf",
+      "file_name": "EV-001_Mecalux_catalogo_APR.pdf",
+      "format": "pdf",
+      "size_bytes": 5462402,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        2
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/EV-002_Esnova_catalogo_rack_paletizado.pdf",
+      "file_name": "EV-002_Esnova_catalogo_rack_paletizado.pdf",
+      "format": "pdf",
+      "size_bytes": 2294123,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        2
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "convencional"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/EV-003_Record_memoria_producto_MCPP01.pdf",
+      "file_name": "EV-003_Record_memoria_producto_MCPP01.pdf",
+      "format": "pdf",
+      "size_bytes": 5178548,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        4
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/EV-008_Kimer_catalogo_general.pdf",
+      "file_name": "EV-008_Kimer_catalogo_general.pdf",
+      "format": "pdf",
+      "size_bytes": 17648803,
+      "archive_timestamp": [
+        2026,
+        12,
+        6,
+        12,
+        22,
+        6
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual  Técnico III DINÁMICAS (Selectaflo. Flowtrack .Push Back .doc",
+      "file_name": "Manual  Técnico III DINÁMICAS (Selectaflo. Flowtrack .Push Back .doc",
+      "format": "doc",
+      "size_bytes": 31422464,
+      "archive_timestamp": [
+        2007,
+        6,
+        20,
+        17,
+        37,
+        38
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "dinamica",
+        "push-back",
+        "convencional"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual  Técnico SP-55.doc",
+      "file_name": "Manual  Técnico SP-55.doc",
+      "format": "doc",
+      "size_bytes": 1804800,
+      "archive_timestamp": [
+        2007,
+        6,
+        21,
+        11,
+        36,
+        30
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico CANTILEVER.doc",
+      "file_name": "Manual Técnico CANTILEVER.doc",
+      "format": "doc",
+      "size_bytes": 12149248,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        42,
+        4
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "cantilever"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico COMPACTA CARGA PESADA.doc",
+      "file_name": "Manual Técnico COMPACTA CARGA PESADA.doc",
+      "format": "doc",
+      "size_bytes": 37335552,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        42,
+        46
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "compacta"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico COMPACTA SP80-115.doc",
+      "file_name": "Manual Técnico COMPACTA SP80-115.doc",
+      "format": "doc",
+      "size_bytes": 36193792,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        43,
+        14
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "compacta"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico CONVENCIONAL SP 80-115 .doc",
+      "file_name": "Manual Técnico CONVENCIONAL SP 80-115 .doc",
+      "format": "doc",
+      "size_bytes": 8489984,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        43,
+        48
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "convencional"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual técnico E.G.R..doc",
+      "file_name": "Manual técnico E.G.R..doc",
+      "format": "doc",
+      "size_bytes": 18045952,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        45,
+        56
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/COMPROBADOManual Técnico General 3.doc",
+      "file_name": "COMPROBADOManual Técnico General 3.doc",
+      "format": "doc",
+      "size_bytes": 9591296,
+      "archive_timestamp": [
+        2009,
+        1,
+        21,
+        18,
+        38,
+        38
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 1.doc",
+      "file_name": "Manual Técnico General 1.doc",
+      "format": "doc",
+      "size_bytes": 8109056,
+      "archive_timestamp": [
+        2009,
+        1,
+        21,
+        20,
+        55,
+        20
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 2.doc",
+      "file_name": "Manual Técnico General 2.doc",
+      "format": "doc",
+      "size_bytes": 9416192,
+      "archive_timestamp": [
+        2009,
+        1,
+        21,
+        18,
+        1,
+        20
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 4.doc",
+      "file_name": "Manual Técnico General 4.doc",
+      "format": "doc",
+      "size_bytes": 28412416,
+      "archive_timestamp": [
+        2009,
+        1,
+        21,
+        19,
+        46,
+        22
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 4.pdf",
+      "file_name": "Manual Técnico General 4.pdf",
+      "format": "pdf",
+      "size_bytes": 1146226,
+      "archive_timestamp": [
+        2020,
+        10,
+        7,
+        12,
+        49,
+        8
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 5.doc",
+      "file_name": "Manual Técnico General 5.doc",
+      "format": "doc",
+      "size_bytes": 49567744,
+      "archive_timestamp": [
+        2008,
+        6,
+        11,
+        13,
+        9,
+        22
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico General 2009_RAMADA/Manual Técnico General 6.doc",
+      "file_name": "Manual Técnico General 6.doc",
+      "format": "doc",
+      "size_bytes": 2114048,
+      "archive_timestamp": [
+        2008,
+        6,
+        23,
+        19,
+        35,
+        16
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/MANUAL TÉCNICO GENERAL RACKS.doc",
+      "file_name": "MANUAL TÉCNICO GENERAL RACKS.doc",
+      "format": "doc",
+      "size_bytes": 5449728,
+      "archive_timestamp": [
+        2007,
+        6,
+        20,
+        19,
+        32,
+        6
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "convencional"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico IM-55 (Impex Line).doc",
+      "file_name": "Manual Técnico IM-55 (Impex Line).doc",
+      "format": "doc",
+      "size_bytes": 1867776,
+      "archive_timestamp": [
+        2007,
+        6,
+        21,
+        11,
+        41,
+        4
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico IM-55 MOVIL.doc",
+      "file_name": "Manual Técnico IM-55 MOVIL.doc",
+      "format": "doc",
+      "size_bytes": 2142720,
+      "archive_timestamp": [
+        2007,
+        6,
+        21,
+        11,
+        36,
+        22
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "movil"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual técnico IMPEC ESTILO.doc",
+      "file_name": "Manual técnico IMPEC ESTILO.doc",
+      "format": "doc",
+      "size_bytes": 627712,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        45,
+        4
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Manual Técnico SP1- SP2.doc",
+      "file_name": "Manual Técnico SP1- SP2.doc",
+      "format": "doc",
+      "size_bytes": 2364416,
+      "archive_timestamp": [
+        2007,
+        6,
+        19,
+        16,
+        45,
+        32
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    },
+    {
+      "path_in_archive": "Manuales_Tecnicos_Sistemas/Tablas de Carga Bastidores_Feb 2016_ES.pdf",
+      "file_name": "Tablas de Carga Bastidores_Feb 2016_ES.pdf",
+      "format": "pdf",
+      "size_bytes": 891447,
+      "archive_timestamp": [
+        2016,
+        6,
+        2,
+        15,
+        17,
+        4
+      ],
+      "role": "fuente_de_fabricante_pendiente_de_extraccion_y_validacion",
+      "candidate_families": [
+        "por_clasificar"
+      ],
+      "verification": "pendiente"
+    }
+  ]
+}

@@ -33,6 +33,12 @@ describe('planta y lámina', () => {
     expect(svg).toContain('1:100 (A3)');
     expect(svg).toContain('A&lt;B');
   });
+  test('honra la escala solicitada si cabe y no la cambia si no cabe', () => {
+    const plan = planView([item], { lengthMm: 30000, widthMm: 15000 });
+    expect(chooseScale(plan, 200)).toBe(200);
+    expect(chooseScale(plan, 20)).toBeNull();
+    expect(() => sheetSvg(plan, { project: 'Nave', client: '', revision: '', tolerance: '', title: 'Planta', date: '01/01/2027', warning: 'BORRADOR', scale: 20 })).toThrow(/no cabe/);
+  });
   test('el DXF sale cerrado y en mm', () => {
     const dxf = toDxf(planView([item], null), 150);
     expect(dxf.endsWith('EOF')).toBe(true);

@@ -1,15 +1,18 @@
-# RackDraft — Arquitectura y diseño
+# RackDraft — arquitectura y diseño
 
 ## Arquitectura
-- Aplicación web estática con Vite y JavaScript modular en `src/main.js`.
-- El lienzo se representa con SVG para mantener cotas, etiquetas y geometría nítidas a cualquier zoom.
-- El estado de edición vive en memoria; el usuario puede guardar los componentes en `localStorage` y recuperarlos en el mismo navegador. El historial local admite hasta 50 cambios del plano.
-- La herramienta Pasillo crea componentes `aisle` en la capa de circulación con longitud y ancho propios; Nota crea componentes `annotation` en anotaciones, con código y texto editables. No se reutilizan tipos de rack, muelle o protección para representar estos elementos.
-- Las interacciones de selección, inserción, propiedades, capas, zoom, rejilla, deshacer/rehacer y exportación imprimible están disponibles en esta primera versión.
-- `componentViewBox` y `rackProjectionMarkup` conservan la geometría en planta y generan proyecciones esquemáticas: Alzado mapea longitud/altura y Perfil profundidad/altura. No son vistas CAD normativas ni aptas para fabricación. En estas vistas se permite inspeccionar, pero la edición de posición e inserción queda reservada a Planta.
-- Las exportaciones de plano PDF/DXF siguen la vista activa; las cotas de planta y su escala se limitan a Planta. La BOM incluye familias de rack y auxiliares contabilizadas, no pasillos ni notas.
-- El panel de ingeniería añade un catálogo local de 9 tipologías, presets, parámetros métricos y validaciones orientativas; su salida puede aplicarse al componente rack del plano.
-- `public/manus-routes.json` documenta la vista raíz estable.
+- Aplicación web estática en Vite. Interfaz en JavaScript y lógica geométrica/técnica sin DOM en TypeScript bajo `src/core/`.
+- El SVG editable es el espacio central de trabajo; geometría y documentos usan mm.
+- El catálogo centralizado conserva diez familias. La estantería móvil IM-55 se modela como archivo, no como estantería paletizada; sus datos de bandeja, tramo, chasis y accionamiento son magnitudes separadas.
+- Separar catálogo de sistemas, geometría/cantidades, fuentes y configuración de estimación. Las referencias de fabricante se modelan como registros tipados con familia, fabricante/modelo, documento/edición, página/tabla, magnitud/unidad, intervalo/configuración y limitaciones. No se asignan automáticamente a escenarios incompatibles.
+- Motor determinista de estimación, separado de la interfaz: produce demanda solicitada por nivel desde entradas y geometría; contrasta referencias de fabricante solo para configuraciones compatibles; en caso contrario devuelve un valor hipotético de predimensionado solo si existe una regla explícita y versionada. Cada resultado conserva método, hipótesis, unidades, fuente/estado y advertencia. Capacidad admisible y masa propia de estructura siguen siendo `null` mientras no exista dato verificable/aplicable.
+- Las reglas especiales por familia (incluido archivo móvil) no pasan por un cálculo genérico de palets. Ausencias se expresan como `null`/pendiente, nunca como cero.
+- El inventario documental vive como metadatos JSON versionados. Los PDFs/DOC originales permanecen fuera del bundle; el registro cita nombres, rol y estado de revisión, sin convertir el inventario en una validación.
+- Persistencia local mediante `localStorage`, importación/exportación JSON validadas, plano imprimible, DXF, memoria PDF y exportación de memoria Word `.docx`.
+- La barra ofrece inserción de racks, pasillos, muelles, protecciones y anotaciones; las diez familias se seleccionan desde el catálogo.
+- La configuración editable del cajetín y escala se conserva en metadatos validados del proyecto y se aplica a la lámina PDF.
+- El contenido de memoria se construye una sola vez en una representación estructurada común y se renderiza tanto a PDF/impresión como a DOCX, para que advertencias, fórmulas, fuentes y pendientes no diverjan.
+- Estado del proyecto: borrador o preliminar pendiente de ingeniería. No existe estado validado ni sello de cumplimiento.
 
 ## Dirección visual
 
@@ -17,37 +20,17 @@
 Mesa de ingeniería editorial: precisión de CAD ligero con la calma material de un estudio de arquitectura.
 
 ### Principios
-1. La geometría manda: el canvas es el foco y la interfaz se comporta como herramienta, no como dashboard genérico.
-2. La información crítica tiene jerarquía: medidas, niveles, cargas y estado de revisión se ven antes que los metadatos secundarios.
-3. Cada control deja rastro: selección, snap, capas activas y herramienta actual se indican con señales visuales persistentes.
-4. La densidad es intencional: paneles compactos, pero con aire alrededor de las decisiones importantes.
-5. La exploración de escenarios está separada del plano para no contaminar la lectura del dibujo.
+1. La geometría manda: el plano es el foco y la interfaz se comporta como herramienta.
+2. Medidas, entradas de carga y estado de revisión tienen prioridad visual.
+3. Cada resultado distingue demanda, estimación hipotética, referencia de fabricante y dato pendiente.
+4. La interfaz mantiene densidad de información técnica sin convertir supuestos en aprobaciones.
+5. Fuentes y pendientes aparecen junto a la decisión a la que afectan.
 
-### Filosofía de color
-Fondo azul-negro de taller para reducir fatiga visual; superficies grafito para separar instrumentos; ámbar de topografía como color propio para cotas, selección y acción; cian reservado a flujo y circulación; blanco cálido para lectura técnica.
+### Color y disposición
+Fondo azul-negro de taller, superficies grafito, ámbar topográfico para selección/advertencia, cian para circulación y blanco cálido para lectura. Banco de trabajo asimétrico: barra superior, herramientas a la izquierda, plano central, inspector a la derecha y estado de revisión visible.
 
-### Paradigma de layout
-Un banco de trabajo asimétrico: barra superior mínima, rail de herramientas a la izquierda, plano dominante en el centro, inspector vertical a la derecha y una cinta inferior de estados. El lienzo ocupa la mayor parte del área, con paneles que se sienten acoplados al plano.
-
-### Elementos firma
-- Retícula fina con ejes y marcadores métricos, como una lámina de replanteo.
-- Etiquetas monoespaciadas de medidas y chips de estado en ámbar.
-- Barra inferior de “salud del plano” con norma, escala, unidades y snap.
-
-### Interacción y animación
-El hover ilumina bordes con una transición de 160 ms. Los elementos seleccionados muestran un halo ámbar y handles discretos. El zoom se aplica con transición breve; los cambios de panel no desplazan el canvas. No hay animación decorativa.
-
-### Tipografía
-Inter para interfaz y lectura; IBM Plex Mono para cotas, códigos, coordenadas y metadatos de ingeniería. Jerarquía compacta: títulos 18–22 px, etiquetas 10–11 px en mayúsculas espaciadas, valores 12–14 px.
+### Interacción y tipografía
+Selección y herramienta activa quedan visibles; el hover es discreto y el lienzo no se desplaza al cambiar paneles. Inter para interfaz e IBM Plex Mono para medidas, códigos y metadatos.
 
 ### Esencia de marca
-El tablero de dibujo operativo para convertir una distribución de almacén en un plano claro, verificable y documentable. Preciso, sereno, industrial.
-
-### Voz
-Directa y experta, sin burocracia. “Define el módulo. El plano calcula el resto.” / “Cada pasillo cuenta: deja la holgura visible.”
-
-### Wordmark y marca
-Un monograma `RD` construido como dos perfiles verticales y un larguero horizontal, acompañado del wordmark RackDraft.
-
-### Color distintivo
-Ámbar topográfico `#F0A34B`.
+Tablero técnico para convertir datos de almacén en una propuesta preliminar editable y trazable. Preciso, sereno, explícito.

@@ -1,30 +1,38 @@
-// Catálogo de fabricante cargado desde un archivo local. Los datos no forman parte del repositorio.
+// Catálogo local: sus especificaciones se aceptan solo con referencia de fabricante trazable.
 import type { Row } from './model';
 import { rowQuantities } from './bom';
 
 export interface FrameParts { horizontals: number; diagonals: number; spacers: number; bracingBolts: number; plateBolts: number; }
 export interface Catalog {
   name: string;
+  manufacturer: string;
+  systemType: string;
+  model: string;
+  sourceDocument: string;
+  sourceEdition: string;
+  sourcePage: string;
   uprightSpec: string;
   beamSpec: string;
   framesByHeightMm: Record<string, FrameParts>;
 }
 
 const KEYS: (keyof FrameParts)[] = ['horizontals', 'diagonals', 'spacers', 'bracingBolts', 'plateBolts'];
-const safeText = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 120 && !/[<>&"]/.test(v);
+const safeText = (v: unknown) => typeof v === 'string' && v.trim().length > 0 && v.length <= 160 && !/[<>&"]/.test(v);
 
 export function parseCatalog(text: string): Catalog {
   const data = JSON.parse(text);
   const table = data?.framesByHeightMm;
-  const ok = safeText(data?.name) && safeText(data?.uprightSpec) && safeText(data?.beamSpec)
+  const provenance = ['manufacturer', 'systemType', 'model', 'sourceDocument', 'sourceEdition', 'sourcePage']
+    .every(key => safeText(data?.[key]));
+  const ok = provenance && safeText(data?.name) && safeText(data?.uprightSpec) && safeText(data?.beamSpec)
     && table && typeof table === 'object' && Object.keys(table).length > 0
     && Object.entries(table).every(([h, p]) => /^\d{3,5}$/.test(h)
       && KEYS.every(k => Number.isInteger((p as any)?.[k]) && (p as any)[k] >= 0));
-  if (!ok) throw new Error('El archivo de catálogo no tiene un formato válido.');
+  if (!ok) throw new Error('Faltan especificaciones o trazabilidad: fabricante, familia/modelo, documento, edición y página/tabla son obligatorios.');
   return data as Catalog;
 }
 
-// Piezas de celosía de las filas convencionales. Una altura ausente no se interpola.
+// Piezas de celosía para filas convencionales. Una altura ausente no se interpola.
 export function bracingTotals(rows: (Row & { heightMm: number })[], catalog: Catalog) {
   const total: FrameParts = { horizontals: 0, diagonals: 0, spacers: 0, bracingBolts: 0, plateBolts: 0 };
   const missing: { code: string; heightMm: number }[] = [];

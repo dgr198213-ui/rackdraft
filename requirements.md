@@ -1,27 +1,36 @@
-# Requisitos de RackDraft
+# Requisitos de RackDraft — oferta de diseño preliminar
 
 ## Objetivo
-Aplicación en español para dibujar y documentar sistemas de almacenaje industrial sobre un plano técnico.
+Aplicación web en español para que el técnico prepare una oferta de diseño e implantación de sistemas de almacenamiento, edite planos y genere una memoria técnica y desglose de cantidades/pesos. El proyecto preliminar podrá continuar en ingeniería después de la aprobación comercial. No incluir precios.
 
-## Requisitos funcionales
-- Lienzo técnico interactivo con selección y movimiento de componentes.
-- Herramientas tipadas para insertar racks, pasillos, muelles, protecciones y anotaciones; los pasillos pertenecen a circulación y tienen longitud/ancho, y las notas a anotaciones con identificador/texto editables.
-- Edición de cotas y unidades métricas.
-- Inspector de propiedades con dimensiones, niveles, carga, material, color e identificador.
-- Rejilla configurable, zoom y snap.
-- Capas para estructura, cotas, circulación, seguridad y anotaciones.
-- Leyenda con símbolos, códigos, descripciones y cantidades.
-- Exportación/documentación imprimible conservando escala, cotas y leyenda.
-- Exportación de plano y BOM en PDF imprimible y DXF descargable.
-- Catálogo de tipologías de almacenaje con filtros por familia y presets de escenario.
-- Panel de ingeniería con parámetros L/H/P/N/M/Q, unidad de carga, equipo de manutención, disposición, KPIs y validaciones orientativas.
+## Alcance funcional
+- Mantener las diez familias identificadas en el catálogo y el ZIP: convencional, compacta, push-back, dinámica, shuttle, autoportante, cantilever, media carga, ligera/picking y estantería móvil de archivo.
+- Conservar el plano editable en mm: nave, racks, pasillos, muelles, protecciones, cotas y anotaciones; ofrecer planta, alzado y perfil.
+- Permitir insertar elementos, configurar racks y cajetín (título, cliente, revisión, tolerancias, responsable), y seleccionar escala normalizada o ajuste automático. Si la escala manual no cabe, advertir y no sustituirla en silencio.
+- Distinguir dimensiones de nave, geometría de rack, unidad y masa de carga, equipo de manutención y configuración del sistema.
+- Exportar plano imprimible en PDF, plano en DXF compatible con AutoCAD, memoria técnica en PDF y Word (.docx), BOM técnica y proyecto editable JSON.
+- Excluir precios, costes, márgenes, descuentos e importes de pantallas, exportaciones y archivos de proyecto.
 
-## Criterios derivados del manual adjunto
-- Vista en planta y proyecciones esquemáticas distintas de alzado (longitud/altura) y perfil (profundidad/altura); las elevaciones no se presentan como planos CAD a escala normativa.
-- Escala visible 1:100 y referencia a sistema europeo.
-- Representación de pasillos, módulos de paletización, cotas L/D/g/h1, protecciones y palet europeo 1200 × 800 mm.
-- Referencias visibles a EN 15620, EN 15629 y EN 15635.
-- Cuadro de rotulación con instalación, fecha, escala y tolerancia.
+## Estimaciones y trazabilidad de cargas
+- Calcular y mostrar, cuando los datos lo permitan, la **carga de mercancía solicitada por nivel** a partir de la masa declarada por unidad/carga y del número geométrico estimado de unidades por nivel. Mostrar la fórmula, los factores, las unidades, los datos de entrada y la configuración asumida. La demanda calculada no es capacidad resistente.
+- Mostrar por separado: (1) demanda solicitada por nivel, (2) máximo recomendado preliminar para preparar oferta y (3) capacidad admisible, que permanece pendiente de aprobación de fabricante/ingeniería.
+- El máximo recomendado será una **estimación de predimensionado para oferta**, nunca “capacidad admisible”. Cada cifra debe citar sistema/familia, fabricante o fuente, documento, edición, página/tabla, tipo de magnitud, compatibilidad geométrica y condiciones/supuestos. No mezclar marcas, modelos ni configuraciones.
+- Usar datos de una tabla de fabricante solo cuando se respeten su unidad (bandeja, nivel, par de vigas, pilar, tramo, ménsula, chasis), modelo y condiciones. No interpolar tablas, no convertir una carga por bandeja en carga por nivel sin contar apoyos/elementos, y no usar cargas de ensayo o acciones normativas como capacidad de trabajo.
+- Cuando no haya correspondencia verificable con una configuración exacta, la aplicación podrá presentar una **estimación explícitamente hipotética de predimensionado**, separada de las referencias documentales, con método y supuestos visibles, etiqueta de incertidumbre y confirmación pendiente. Nunca se presenta como dato de fabricante. Si los datos no alcanzan ni para esa estimación (por ejemplo, falta una unidad o una magnitud base), el resultado queda pendiente con explicación, no se inventa un cero.
+- Distinguir masa de mercancía de masa propia de estructura. Estimar peso estructural solo desde masas de piezas o tablas trazables y aplicables; en su ausencia, mostrar pendiente, no cero.
+- En estantería móvil de archivo, no aplicar las fórmulas de palets. Estimar bandejas por nivel solo con una hipótesis explícita de módulos/caras, y distinguir carga por bandeja, carga por nivel/tramo, chasis y accionamiento. Las diferentes cifras del IM-55 se conservan contextualizadas y no se concilian por conjetura.
+- Guardar en el proyecto los datos de entrada, parámetros de estimación y referencias versionadas necesarias para reproducir las cifras.
 
-## Primera entrega
-Se implementa una vista de plano funcional, con datos de ejemplo editables, controles de herramienta y propiedades, junto con un panel de ingeniería de escenarios. La persistencia remota, la colaboración multiusuario y el cálculo estructural firmado no forman parte de esta primera entrega. El botón Guardar conserva los componentes en el almacenamiento local del navegador; las validaciones del panel son orientativas.
+## Documentación y revisión
+- Toda pantalla, plano y documento debe identificar «Diseño preliminar — pendiente de revisión de ingeniería» y explicar que las estimaciones no son cálculo validado, capacidad admisible, certificación ni autorización de montaje. Mostrar los datos faltantes y la recomendación de confirmar configuración/capacidades con el fabricante.
+- Memoria técnica: proyecto y cajetín, implantación, sistema y configuración, cargas solicitadas y estimadas por nivel, máximo recomendado preliminar y fundamento, desglose de elementos/pesos (separando mercancía y estructura), fuentes aplicables, supuestos, advertencias y pendientes.
+- Mantener registro de las 52 entradas inventariadas del ZIP; indicar roles/estado de revisión. No distribuir los documentos originales con la aplicación ni atribuir verificación a su mera presencia en el inventario.
+- No incluir estado “validado”, sello de conformidad o afirmaciones de cálculo completo.
+
+## Persistencia
+- Mantener guardado local, importación/exportación JSON, validación de límites/tipos, compatibilidad con proyectos anteriores y conservación del escenario, unidades, parámetros y trazabilidad de estimaciones.
+- La configuración de cajetín y escala pertenece al proyecto y se refleja en el PDF de plano.
+- Los documentos originales del ZIP permanecen fuera del bundle; solo se guardan metadatos/referencias y estado de revisión.
+
+## Límites explícitos
+RackDraft es solo una herramienta de trabajo para preparar diseño/implantación y una oferta técnica preliminar; puede publicarse como aplicación, pero nunca se dará como cálculo válido para proyecto. No sustituye cálculo estructural conforme a norma ni comprobaciones de solera/cimentación, anclajes, acción sísmica, estabilidad, tolerancias o condiciones locales. El ingeniero competente y el fabricante deben revisar, ajustar y aprobar el proyecto posterior.
