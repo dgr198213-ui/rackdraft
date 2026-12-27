@@ -3,9 +3,9 @@ import { PX_PER_MM, rowLengthMm, rowDepthMm } from './core/model';
 import { totalQuantities } from './core/bom';
 import { escapeDxf, dxfStart } from './core/dxf';
 import { planView, elevationView, profileView, outsideRoom, defaultLevels, levelsFit, bounds, toSvg, toDxf } from './core/drawing';
-import { sheetSvg } from './core/sheet';
+import { offerSheetSvg, sheetSvg } from './core/sheet';
 import { parseCatalog, bracingTotals } from './core/catalog';
-import { parseProject, serialize, cleanText, DEFAULT_NAME, emptyMeta } from './core/project';
+import { parseProject, serialize, cleanText, cleanDescription, DEFAULT_NAME, emptyMeta } from './core/project';
 import { buildTechnicalSummary } from './core/technical-report';
 import { engineeringCatalog, engineeringSystemNames } from './core/engineering-systems';
 import { estimateEngineeringLoad } from './core/engineering-estimates';
@@ -116,7 +116,7 @@ app.innerHTML = `
             <rect class="canvas-bg" x="0" y="0" width="1200" height="640" fill="#172329"/>
             <rect class="grid-layer" x="0" y="0" width="1200" height="640" fill="url(#grid)"/>
             <g class="axis-labels"><text x="20" y="28">N ↑</text><text x="1125" y="620">E →</text></g>
-            
+
             <g class="zone-labels"><text x="92" y="101">ZONA DE ALMACENAJE · PALETIZACIÓN CONVENCIONAL</text></g>
             <g id="aisles-layer"></g>
             <g id="dimensions-layer"></g>
@@ -176,6 +176,22 @@ app.innerHTML = `
   </div>
 `;
 
+const titleBlockFields = document.querySelector('.title-block-fields');
+const systemDescriptionLabel = document.createElement('label');
+systemDescriptionLabel.className = 'description-field';
+systemDescriptionLabel.append('Descripción adicional del sistema');
+const systemDescriptionInput = document.createElement('textarea');
+systemDescriptionInput.id = 'metaSystemDescription';
+systemDescriptionInput.maxLength = 1200;
+systemDescriptionInput.placeholder = 'Opcional · se añadirá a la descripción generada con los datos del escenario';
+systemDescriptionLabel.append(systemDescriptionInput);
+const systemDescriptionHelp = document.createElement('small');
+systemDescriptionHelp.className = 'description-help';
+systemDescriptionHelp.textContent = 'El texto se guarda en el proyecto y aparece en la memoria PDF y Word.';
+const scaleHelp = titleBlockFields.querySelector('small');
+titleBlockFields.insertBefore(systemDescriptionLabel, scaleHelp);
+titleBlockFields.insertBefore(systemDescriptionHelp, scaleHelp);
+
 const svg = document.querySelector('#drawingCanvas');
 const componentsLayer = document.querySelector('#components-layer');
 const toast = document.querySelector('#toast');
@@ -219,6 +235,7 @@ function fillMetaInputs() {
   document.querySelector('#metaSheetTitle').value = meta.sheetTitle;
   document.querySelector('#metaAuthor').value = meta.author;
   document.querySelector('#metaScale').value = meta.scale == null ? '' : String(meta.scale);
+  document.querySelector('#metaSystemDescription').value = meta.systemDescription;
 }
 
 function autosave() {
@@ -797,6 +814,7 @@ function bomRows() {
   return [...rows, ...extraGroups.values(), ...pending];
 }
 const BOM_WARNING = 'ANTEPROYECTO · PENDIENTE DE INGENIERÍA Y VALIDACIÓN DE FABRICANTE';
+const TECHNICAL_OFFER_WARNING = 'DISEÑO PRELIMINAR — PENDIENTE DE REVISIÓN DE INGENIERÍA';
 function buildPlanDxf() {
   return toDxf(currentPrims(), 150);
 }
@@ -823,7 +841,15 @@ function buildBomDxf() {
   return parts.join('\n')+'\n';
 }
 function downloadFile(filename, content, mime) { const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
-function openPrintDocument(title, content) { const win = window.open('', '_blank'); if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; } win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}</style></head><body>${content}<div class="stamp">RackDraft · Diseño preliminar — pendiente de revisión de ingeniería · Este documento no incluye precios</div></body></html>`); win.document.close(); win.focus(); setTimeout(() => win.print(), 350); }
+function openPrintDocument(title, content, options = {}) {
+  const { includeStamp = true, offerSheet = false } = options;
+  const win = window.open('', '_blank');
+  if (!win) { showToast('Permite ventanas emergentes para generar el PDF'); return; }
+  const sheetCss = offerSheet ? '@page{size:A4 portrait;margin:12mm}@page rackOfferSheet{size:A3 landscape;margin:0}@media print{body{padding:0}.offer-sheet-page{page:rackOfferSheet;break-before:page;break-after:page;page-break-before:always;page-break-after:always;width:420mm;height:297mm;margin:0}.offer-sheet-page img{display:block;width:420mm;height:297mm;max-width:none}}' : '';
+  const stamp = includeStamp ? '<div class="stamp">RackDraft · Diseño preliminar — pendiente de revisión de ingeniería · Este documento no incluye precios</div>' : '';
+  win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Arial,sans-serif;color:#172329;padding:28px}h1{font-size:20px;border-bottom:2px solid #d18a3e;padding-bottom:10px}h2{font-size:12px;color:#60747c;margin-top:24px}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:12px}th{background:#172329;color:#fff;text-align:left}th,td{border:1px solid #b7c1c0;padding:8px}small{color:#60747c}.stamp{margin-top:30px;font-size:10px;color:#60747c;border-top:1px solid #b7c1c0;padding-top:10px}${sheetCss}</style></head><body>${content}${stamp}</body></html>`);
+  win.document.close(); win.focus(); setTimeout(() => win.print(), 350);
+}
 function planPdf() {
   const rack = viewRack();
   const title = meta.sheetTitle || (state.view === 'Planta' ? 'Planta de implantación' : `${state.view} ${rack?.code ?? ''}`);
@@ -879,6 +905,26 @@ function technicalReportModel() {
   const loadUnitLabel = scenario.sys.id === 'movil' ? 'bandeja' : 'posición';
   const equipmentName = { contrapesada: 'Carretilla contrapesada', retractil: 'Carretilla retráctil', trilateral: 'Trilateral VNA', transelevador: 'Transelevador AS/RS', manual: 'Operario / carro' }[p.equip] || p.equip;
   const layoutName = p.layout === 'doble' ? 'Doble / bloque enfrentado' : 'Simple / adosada a muro';
+  const reportRack = viewRack();
+  const requestedLoadText = scenario.loadEstimate.requestedGoodsKgPerLevel == null
+    ? 'La demanda solicitada por nivel está pendiente de datos suficientes.'
+    : `La demanda geométrica solicitada es ${scenario.loadEstimate.requestedGoodsKgPerLevel.toLocaleString('es-ES')} kg/nivel; no representa capacidad resistente.`;
+  const dimensionsText = `L ${p.L} mm · H ${p.H == null ? 'pendiente' : `${p.H} mm`} · P ${p.P} mm`;
+  const generatedDescription = `Propuesta preliminar ${scenario.sys.name} (${scenario.sys.code}). Configuración del escenario: ${p.M} módulos, ${p.N} niveles, ${dimensionsText}; unidad de carga ${unitName}; disposición ${layoutName}; equipo ${equipmentName}. ${requestedLoadText} La capacidad admisible y la masa propia de estructura quedan pendientes de fabricante e ingeniería.`;
+  const systemDescription = meta.systemDescription.trim()
+    ? `${generatedDescription}\n\nAporte técnico: ${meta.systemDescription.trim()}`
+    : generatedDescription;
+  const noRackNote = [{ t: 'text', layer: 'ANOTACIONES', x: 0, y: 0, text: 'Sin rack de referencia en el plano' }];
+  const drawingSheetSvg = offerSheetSvg({
+    plan: planView(planItems(), meta.room),
+    elevation: reportRack ? elevationView(drawRow(reportRack)) : noRackNote,
+    profile: reportRack ? profileView(drawRow(reportRack)) : noRackNote,
+    referenceCode: reportRack?.code,
+  }, {
+    project: projectName, client: meta.client, revision: meta.revision, tolerance: meta.tolerance,
+    title: meta.sheetTitle || 'Planta, alzado y perfil', author: meta.author,
+    scale: meta.scale, date: new Date().toLocaleDateString('es-ES'), warning: TECHNICAL_OFFER_WARNING,
+  });
   const racks = state.components.filter(c => c.type === 'rack').map(c => {
     const d = componentDimensions(c);
     const familyName = engineeringSystemNames[c.systemType] ?? c.systemType ?? 'Pendiente';
@@ -890,6 +936,8 @@ function technicalReportModel() {
   return {
     projectName,
     date: new Date().toLocaleDateString('es-ES'),
+    systemDescription,
+    drawingSheetSvg,
     summary,
     scenario: { name: scenario.sys.name, code: scenario.sys.code, lengthMm: p.L, heightMm: p.H, depthMm: p.P, modules: p.M, levels: p.N, unitName, loadUnitLabel, equipmentName, layoutName, declaredLoadPerUnit: p.Q, estimate: scenario.loadEstimate },
     racks,
@@ -901,16 +949,35 @@ function technicalReportModel() {
   };
 }
 function technicalReportPdf() {
-  const model = technicalReportModel();
-  openPrintDocument('RackDraft · Memoria técnica preliminar', renderTechnicalReportHtml(model));
+  try {
+    const model = technicalReportModel();
+    openPrintDocument('RackDraft · Memoria técnica preliminar', renderTechnicalReportHtml(model), { includeStamp: false, offerSheet: true });
+  } catch (error) { showToast(error.message); }
+}
+async function drawingSvgToPng(svgMarkup) {
+  const url = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('No se pudo rasterizar la lámina para Word.')); image.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = 3000; canvas.height = 2121;
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No está disponible el lienzo para preparar la lámina Word.');
+    context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!png) throw new Error('No se pudo crear la imagen alternativa para Word.');
+    return new Uint8Array(await png.arrayBuffer());
+  } finally { URL.revokeObjectURL(url); }
 }
 async function technicalReportWord() {
   try {
     const model = technicalReportModel();
+    if (model.drawingSheetSvg) model.drawingPngFallback = await drawingSvgToPng(model.drawingSheetSvg);
     const blob = await buildTechnicalReportDocx(model);
     const safeName = cleanText(projectName).replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-|-$/g, '') || 'rackdraft';
     downloadFile(`${safeName}-memoria-tecnica-preliminar.docx`, blob, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-    showToast('Memoria técnica Word descargada · pendiente de ingeniería');
+    showToast('Memoria técnica Word descargada con lámina · pendiente de ingeniería');
   } catch (error) {
     showToast(`No se pudo generar el Word: ${error.message}`);
   }
@@ -1010,6 +1077,10 @@ for (const id of ['#roomLength', '#roomWidth']) document.querySelector(id).addEv
 });
 for (const [id, key] of [['#metaClient', 'client'], ['#metaRevision', 'revision'], ['#metaTolerance', 'tolerance'], ['#metaSheetTitle', 'sheetTitle'], ['#metaAuthor', 'author']]) document.querySelector(id).addEventListener('change', event => {
   meta[key] = cleanText(event.target.value.trim());
+  autosave();
+});
+document.querySelector('#metaSystemDescription').addEventListener('input', event => {
+  meta.systemDescription = cleanDescription(event.target.value);
   autosave();
 });
 document.querySelector('#metaScale').addEventListener('change', event => {

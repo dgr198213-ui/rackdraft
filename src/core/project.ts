@@ -15,7 +15,7 @@ const OLD_MM_PER_PX = { x: 9, y: 1100 / 86 };
 
 export const DEFAULT_NAME = 'Proyecto sin nombre';
 
-export interface Meta { room: { lengthMm: number; widthMm: number } | null; client: string; revision: string; tolerance: string; sheetTitle: string; author: string; scale: number | null; }
+export interface Meta { room: { lengthMm: number; widthMm: number } | null; client: string; revision: string; tolerance: string; sheetTitle: string; author: string; scale: number | null; systemDescription: string; }
 export interface ProjectEngineering {
   systemId: string;
   category: string;
@@ -23,13 +23,14 @@ export interface ProjectEngineering {
   params: { L: number; H: number | null; P: number; N: number; M: number; Q: number | null; unit: string; equip: string; layout: string };
   layers: Record<(typeof ENGINERING_LAYERS)[number], boolean>;
 }
-export const emptyMeta = (): Meta => ({ room: null, client: '', revision: '', tolerance: '', sheetTitle: '', author: '', scale: null });
+export const emptyMeta = (): Meta => ({ room: null, client: '', revision: '', tolerance: '', sheetTitle: '', author: '', scale: null, systemDescription: '' });
 function readMeta(data: any): Meta {
   const text = (v: unknown) => (typeof v === 'string' ? cleanText(v) : '');
+  const description = (v: unknown) => typeof v === 'string' ? cleanDescription(v) : '';
   const size = (v: unknown) => typeof v === 'number' && v >= 1000 && v <= 1_000_000;
   const room = data?.room && size(data.room.lengthMm) && size(data.room.widthMm) ? { lengthMm: data.room.lengthMm, widthMm: data.room.widthMm } : null;
   if (data?.scale != null && !DRAWING_SCALES.includes(data.scale)) throw new Error('La escala del cajetín no es válida.');
-  return { room, client: text(data?.client), revision: text(data?.revision), tolerance: text(data?.tolerance), sheetTitle: text(data?.sheetTitle), author: text(data?.author), scale: data?.scale ?? null };
+  return { room, client: text(data?.client), revision: text(data?.revision), tolerance: text(data?.tolerance), sheetTitle: text(data?.sheetTitle), author: text(data?.author), scale: data?.scale ?? null, systemDescription: description(data?.systemDescription) };
 }
 
 function readEngineering(value: any): ProjectEngineering | null {
@@ -57,6 +58,7 @@ function readEngineering(value: any): ProjectEngineering | null {
 
 // Los archivos importados acaban en SVG y HTML: se neutraliza cualquier marcado.
 export const cleanText = (v: string) => v.replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”').slice(0, 200);
+export const cleanDescription = (v: string) => v.replace(/</g, '‹').replace(/>/g, '›').replace(/"/g, '”').slice(0, 1200);
 function clean(c: Item): Item {
   const out: Item = {};
   for (const [key, value] of Object.entries(c)) out[key] = typeof value === 'string' ? cleanText(value) : value;

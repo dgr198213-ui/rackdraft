@@ -9,6 +9,9 @@
 .title-block-fields label{display:block;color:#82969a;font-size:9px}
 .title-block-fields input,.title-block-fields select{display:block;width:100%;height:30px;margin-top:4px;background:#101a1f;border:1px solid #334a51;border-radius:2px;color:#dce7e4;padding:0 8px;font:10px var(--mono)}
 .title-block-fields small{grid-column:1/-1;color:#bd9b6b;font:9px var(--mono);line-height:1.45}
+.title-block-fields .description-field{grid-column:1/-1}
+.title-block-fields textarea{display:block;width:100%;min-height:70px;resize:vertical;margin-top:4px;background:#101a1f;border:1px solid #334a51;border-radius:2px;color:#dce7e4;padding:8px;font:10px/1.4 var(--mono)}
+.title-block-fields .description-help{color:#82969a}
 
 #drawingCanvas:not([data-view="Planta"]):not(:not([data-view])) > :not(defs):not(#components-layer):not(.canvas-bg){display:none}
 .room-outline{fill:none;stroke:#8fa6ae;stroke-width:5}

@@ -9,6 +9,8 @@ Aplicación web en español para que el técnico prepare una oferta de diseño e
 - Permitir insertar elementos, configurar racks y cajetín (título, cliente, revisión, tolerancias, responsable), y seleccionar escala normalizada o ajuste automático. Si la escala manual no cabe, advertir y no sustituirla en silencio.
 - Distinguir dimensiones de nave, geometría de rack, unidad y masa de carga, equipo de manutención y configuración del sistema.
 - Exportar plano imprimible en PDF, plano en DXF compatible con AutoCAD, memoria técnica en PDF y Word (.docx), BOM técnica y proyecto editable JSON.
+- La oferta/memoria PDF y Word incluirá una descripción del sistema basada en el escenario y geometría configurados, con campos desconocidos marcados como pendientes y sin inferir prestaciones no verificadas; permitirá añadir una descripción técnica editable.
+- La oferta incorporará una lámina A3 apaisada con planta general, alzado y perfil del rack de referencia/seleccionado, identificados en un cajetín editable (proyecto, cliente, título, revisión, responsable, fecha, tolerancias y escala). Si la escala manual no cabe, la exportación avisará en vez de cambiarla en silencio.
 - Excluir precios, costes, márgenes, descuentos e importes de pantallas, exportaciones y archivos de proyecto.
 
 ## Estimaciones y trazabilidad de cargas

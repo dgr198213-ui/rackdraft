@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { bounds, defaultLevels, elevationView, levelHeights, levelsFit, outsideRoom, planView, profileView, toDxf, type DrawRow } from '../src/core/drawing';
-import { chooseScale, sheetSvg } from '../src/core/sheet';
+import { chooseScale, offerSheetSvg, sheetSvg } from '../src/core/sheet';
 
 const row: DrawRow = { code: 'R-01', systemType: 'convencional', bays: 3, bayClearMm: 2700, depthMm: 1100, levels: 3, backToBack: true, heightMm: 6000, firstLevelMm: 1500, levelPitchMm: 1600 };
 const texts = (p: ReturnType<typeof elevationView>) => p.flatMap(i => (i.t === 'text' ? [i.text] : []));
@@ -43,5 +43,29 @@ describe('planta y lámina', () => {
     const dxf = toDxf(planView([item], null), 150);
     expect(dxf.endsWith('EOF')).toBe(true);
     expect(dxf).toContain('$INSUNITS');
+  });
+});
+
+describe('lámina de oferta de tres vistas', () => {
+  const meta = { project: 'Nave demo', client: 'Cliente demo', revision: 'A', tolerance: 'Sin definir', title: 'Implantación', author: 'Técnica', date: '27/12/2026', warning: 'DISEÑO PRELIMINAR — PENDIENTE DE REVISIÓN DE INGENIERÍA', scale: null };
+  const views = {
+    plan: planView([item], { lengthMm: 30000, widthMm: 15000 }),
+    elevation: elevationView(row),
+    profile: profileView(row),
+    referenceCode: 'R-01',
+  };
+
+  test('incluye implantación, alzado y perfil con escalas indicadas y cajetín', () => {
+    const svg = offerSheetSvg(views, meta);
+    expect(svg).toContain('PLANTA · IMPLANTACIÓN');
+    expect(svg).toContain('ALZADO · R-01');
+    expect(svg).toContain('PERFIL · R-01');
+    expect(svg).toContain('Escalas · P/A/F');
+    expect(svg).toContain('Cliente demo');
+    expect(svg).toContain('DISEÑO PRELIMINAR — PENDIENTE DE REVISIÓN DE INGENIERÍA');
+  });
+
+  test('no sustituye una escala manual que no cabe en todas las vistas', () => {
+    expect(() => offerSheetSvg(views, { ...meta, scale: 20 })).toThrow(/no cabe.*1:20/);
   });
 });

@@ -12,6 +12,8 @@
 - La barra ofrece inserción de racks, pasillos, muelles, protecciones y anotaciones; las diez familias se seleccionan desde el catálogo.
 - La configuración editable del cajetín y escala se conserva en metadatos validados del proyecto y se aplica a la lámina PDF.
 - El contenido de memoria se construye una sola vez en una representación estructurada común y se renderiza tanto a PDF/impresión como a DOCX, para que advertencias, fórmulas, fuentes y pendientes no diverjan.
+- El modelo común de oferta incluye una descripción del sistema basada en datos configurados, con texto técnico editable por proyecto y una descripción generada de respaldo; no convierte datos pendientes en prestaciones.
+- El anexo gráfico de oferta reutiliza la geometría del plano para una lámina A3 apaisada de tres vistas (planta general, alzado y perfil del rack seleccionado), con escalas indicadas por vista y el mismo cajetín. El HTML/PDF conserva SVG vectorial y el DOCX incorpora la misma lámina como SVG con alternativa PNG.
 - Estado del proyecto: borrador o preliminar pendiente de ingeniería. No existe estado validado ni sello de cumplimiento.
 
 ## Dirección visual

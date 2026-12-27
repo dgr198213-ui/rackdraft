@@ -1,4 +1,5 @@
-import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, WidthType } from 'docx';
+import { AlignmentType, Document, HeadingLevel, ImageRun, PageOrientation, Packer, Paragraph, Table, TableCell, TableRow, WidthType } from 'docx';
+import type { ISectionOptions } from 'docx';
 import type { LoadEstimate } from './engineering-estimates';
 import type { TechnicalSummary } from './technical-report';
 import type { FamilyLoadReference } from './family-load-references';
@@ -21,6 +22,9 @@ export interface ReportRow {
 export interface TechnicalReportModel {
   projectName: string;
   date: string;
+  systemDescription: string;
+  drawingSheetSvg?: string;
+  drawingPngFallback?: Uint8Array;
   summary: TechnicalSummary;
   scenario: {
     name: string;
@@ -94,6 +98,8 @@ export function renderTechnicalReportHtml(model: TechnicalReportModel): string {
     <h2>1. Resumen</h2>
     <p>Componentes en plano: ${fmt(summary.componentCount)}. Filas de estantería: ${fmt(summary.rackCount)}. Familias representadas: ${fmt(Object.keys(summary.familyCounts).length)}.</p>
     <p>Capacidad admisible: <b>Pendiente de ingeniería/fabricante.</b> Masa propia de estructura: <b>Pendiente de masas trazables.</b></p>
+    <h2>Descripción del sistema</h2>
+    <p>${html(model.systemDescription.trim() || 'Pendiente de descripción técnica del sistema.').replace(/\n/g, '<br>')}</p>
     <h2>2. Escenario de ingeniería seleccionado</h2>
     <p><b>${html(scenario.name)} · ${html(scenario.code)}</b></p>
     ${table(['Parámetro', 'Valor'], scenarioRows)}
@@ -114,6 +120,7 @@ export function renderTechnicalReportHtml(model: TechnicalReportModel): string {
     <h2>8. Registro de documentación aportada</h2>
     <p>${fmt(summary.sourceRecordCount)} archivos inventariados. El inventario no significa que los datos de cada documento estén extraídos, sean aplicables o estén verificados. Los documentos originales del ZIP no se distribuyen con la aplicación.</p>
     ${table(['Archivo original del ZIP', 'Clasificación preliminar', 'Estado'], sourceRows)}
+    ${model.drawingSheetSvg ? `<div class="offer-sheet-page"><img alt="Lámina A3 de oferta: planta, alzado y perfil" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(model.drawingSheetSvg)}"></div>` : ''}
   `;
 }
 
@@ -157,6 +164,8 @@ export async function buildTechnicalReportDocx(model: TechnicalReportModel): Pro
     wordParagraph('1. Resumen', HeadingLevel.HEADING_1),
     wordParagraph(`Componentes: ${fmt(summary.componentCount)} · filas de estantería: ${fmt(summary.rackCount)} · familias: ${fmt(Object.keys(summary.familyCounts).length)}.`),
     wordParagraph('Capacidad admisible y masa propia de estructura: pendientes de validación/fuente aplicable.'),
+    wordParagraph('Descripción del sistema', HeadingLevel.HEADING_1),
+    ...((model.systemDescription.trim() || 'Pendiente de descripción técnica del sistema.').split(/\n+/).filter(Boolean).map(item => wordParagraph(item))),
     wordParagraph('2. Escenario de ingeniería seleccionado', HeadingLevel.HEADING_1),
     wordParagraph(`${scenario.name} · ${scenario.code}`),
     wordTable(['Parámetro', 'Valor'], scenarioRows),
@@ -177,6 +186,20 @@ export async function buildTechnicalReportDocx(model: TechnicalReportModel): Pro
     wordParagraph(`${fmt(summary.sourceRecordCount)} documentos inventariados. El inventario no acredita extracción, aplicabilidad ni verificación. No se distribuyen copias de los originales.`),
     wordTable(['Archivo original del ZIP', 'Clasificación preliminar', 'Estado'], model.sources.map(r => [r.code, r.role ?? 'Pendiente', r.status ?? 'Pendiente'])),
   ];
-  const document = new Document({ sections: [{ children }] });
+  const sections: ISectionOptions[] = [{
+    properties: { page: { size: { width: 11906, height: 16838, orientation: PageOrientation.PORTRAIT }, margin: { top: 850, bottom: 850, left: 850, right: 850 } } },
+    children,
+  }];
+  if (model.drawingSheetSvg && model.drawingPngFallback) {
+    sections.push({
+      properties: { page: { size: { width: 16838, height: 11906, orientation: PageOrientation.LANDSCAPE }, margin: { top: 360, bottom: 360, left: 360, right: 360 } } },
+      children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({
+        type: 'svg', data: new TextEncoder().encode(model.drawingSheetSvg),
+        fallback: { type: 'png', data: model.drawingPngFallback },
+        transformation: { width: 1050, height: 742 },
+      })] })],
+    });
+  }
+  const document = new Document({ sections });
   return Packer.toBlob(document);
 }

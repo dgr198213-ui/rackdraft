@@ -88,8 +88,15 @@ describe('proyecto', () => {
     expect(again.components).toEqual(first);
   });
   test('conserva los datos editables del cajetín al serializar y abrir', () => {
-    const meta = { ...emptyMeta(), client: 'Cliente demo', sheetTitle: 'Implantación norte', author: 'Técnica', scale: 200 };
+    const meta = { ...emptyMeta(), client: 'Cliente demo', sheetTitle: 'Implantación norte', author: 'Técnica', scale: 200, systemDescription: 'Sistema ‹compacto› con aporte técnico editable.' };
     expect(parseProject(serialize(parseProject(old).components, 'Nave', meta)).meta).toEqual(meta);
+  });
+  test('limita y neutraliza la descripción técnica al abrir una copia', () => {
+    const saved = JSON.parse(serialize(parseProject(old).components));
+    saved.systemDescription = `<script>${'x'.repeat(1300)}`;
+    const description = parseProject(JSON.stringify(saved)).meta.systemDescription;
+    expect(description).toHaveLength(1200);
+    expect(description).not.toContain('<');
   });
   test('rechaza una escala de cajetín no normalizada', () => {
     const saved = JSON.parse(serialize(parseProject(old).components));

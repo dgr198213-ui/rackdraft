@@ -4,6 +4,7 @@ import { estimateEngineeringLoad } from '../src/core/engineering-estimates';
 import { buildTechnicalReportDocx, renderTechnicalReportHtml, type TechnicalReportModel } from '../src/core/technical-report-export';
 
 function reportModel(systemId = 'media', loadUnitLabel = 'posición'): TechnicalReportModel {
+  const pngFallback = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'), char => char.charCodeAt(0));
   const estimate = estimateEngineeringLoad({
     systemId,
     lengthMm: systemId === 'movil' ? 1219 : 900,
@@ -19,6 +20,9 @@ function reportModel(systemId = 'media', loadUnitLabel = 'posición'): Technical
   const summary = buildTechnicalSummary('Nave <demo>', [], 52);
   return {
     projectName: 'Nave <demo>', date: '27/12/2026', summary,
+    systemDescription: 'Sistema demo; demanda no equivale a capacidad resistente.',
+    drawingSheetSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297"><text>PLANTA · ALZADO · PERFIL</text></svg>',
+    drawingPngFallback: pngFallback,
     scenario: {
       name: 'Media carga', code: 'MEDIA', lengthMm: systemId === 'movil' ? 1219 : 900,
       heightMm: null, depthMm: systemId === 'movil' ? 400 : 450, modules: 2, levels: 4,
@@ -43,6 +47,14 @@ describe('exportación común de memoria técnica', () => {
     expect(html).toContain('Bandejas estimadas por nivel');
     expect(html).toContain('una bandeja por módulo y nivel');
     expect(html).toContain('Pendiente de fabricante e ingeniería');
+  });
+
+  test('HTML incluye la descripción del sistema y la lámina de tres vistas', () => {
+    const html = renderTechnicalReportHtml(reportModel());
+    expect(html).toContain('Descripción del sistema');
+    expect(html).toContain('Sistema demo; demanda no equivale a capacidad resistente.');
+    expect(html).toContain('data:image/svg+xml;charset=utf-8');
+    expect(html).toContain('PLANTA%20%C2%B7%20ALZADO%20%C2%B7%20PERFIL');
   });
 
   test('produce un archivo DOCX OOXML no vacío', async () => {
