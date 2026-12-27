@@ -2,7 +2,7 @@
 
 ## Arquitectura
 - Aplicación web estática en Vite. Interfaz en JavaScript y lógica geométrica/técnica sin DOM en TypeScript bajo `src/core/`.
-- Sin SDK, llamadas de API, analítica, login o almacenamiento de Manus AI en la aplicación empaquetada; build estático de Vite publicable en GitHub Pages y operable sin backend.
+- Sin dependencia de SDK, servicios API, analítica, autenticación o almacenamiento externos; build estático de Vite publicable en GitHub Pages y operable sin backend.
 - El SVG editable es el espacio central de trabajo; geometría y documentos usan mm.
 - El catálogo centralizado conserva diez familias. La estantería móvil IM-55 se modela como archivo, no como estantería paletizada; sus datos de bandeja, tramo, chasis y accionamiento son magnitudes separadas.
 - Separar catálogo de sistemas, geometría/cantidades, fuentes y configuración de estimación. Las referencias de fabricante se modelan como registros tipados con familia, fabricante/modelo, documento/edición, página/tabla, magnitud/unidad, intervalo/configuración y limitaciones. No se asignan automáticamente a escenarios incompatibles.
