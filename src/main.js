@@ -52,6 +52,7 @@ const state = {
   activeTool: 'select',
   selectedId: 'rack-a',
   activeLayer: 'estructura',
+  hiddenLayers: {},
   view: 'Planta',
   zoom: 100,
   grid: true,
@@ -96,11 +97,11 @@ app.innerHTML = `
         <button class="rail-btn" data-tool="dimension" title="Cota"><span class="rail-icon dimension-icon">↔</span><span>Cota</span><kbd>D</kbd></button>
         <button class="rail-btn" data-tool="annotation" title="Anotación"><span class="rail-icon">T</span><span>Nota</span><kbd>N</kbd></button>
         <div class="rail-separator"></div>
-        <button class="rail-btn" data-action="engineering" title="Ingeniería"><span class="rail-icon">⌬</span><span>Ingeniería</span></button><button class="rail-btn" data-action="layers" title="Capas"><span class="rail-icon">◫</span><span>Capas</span></button>
+        <button class="rail-btn" data-action="engineering" title="Ingeniería"><span class="rail-icon">⌬</span><span>Ingeniería</span></button><button class="rail-btn" data-action="layers" title="Capas"><span class="rail-icon">◫</span><span>Capas</span></button><button class="rail-btn" data-action="inspector" title="Mostrar inspector"><span class="rail-icon">▥</span><span>Inspector</span></button>
         <button class="rail-btn" data-action="legend" title="Leyenda"><span class="rail-icon">☷</span><span>Leyenda</span></button>
         <div class="rail-spacer"></div>
         <button class="rail-btn compact" data-action="help" title="Ayuda"><span class="rail-icon">?</span><span>Ayuda</span></button>
-        <div class="sync-status"><span class="sync-dot"></span><span>Sincronizado</span></div>
+        <div class="sync-status" title="Los cambios se guardan en este dispositivo; no se sincronizan en la nube"><span class="sync-dot"></span><span>Local</span></div>
       </aside>
       <main class="canvas-zone">
         <div class="canvas-header">
@@ -131,19 +132,19 @@ app.innerHTML = `
         <div class="canvas-footer"><div class="footer-stat"><span class="footer-icon">⌗</span><span>Coordenadas</span><strong id="coords">X 4.20 m&nbsp;&nbsp; Y 2.75 m</strong></div><div class="footer-stat"><span class="footer-icon">◉</span><span>Elementos</span><strong id="element-count">6 componentes</strong></div><div class="footer-stat"><span class="footer-icon">⌁</span><span>Snap activo</span><strong>100 mm</strong></div><div class="footer-spacer"></div><div class="footer-norm"><span class="amber">PRELIMINAR</span> · Pendiente de revisión de ingeniería</div></div>
       </main>
       <aside class="inspector">
-        <div class="inspector-head"><div><span class="eyebrow">INSPECTOR</span><h2>Propiedades</h2></div><button class="close-inspector">×</button></div>
-        <div class="selection-card"><div class="selection-symbol rack-symbol">▤</div><div><span class="eyebrow amber">SELECCIONADO</span><strong id="selected-name">Alineación rack</strong><span id="selected-code" class="mono muted">R-01 · Estructura</span></div><span class="selection-grip">⋮</span></div>
+        <div class="inspector-head"><div><span class="eyebrow">INSPECTOR</span><h2>Propiedades</h2></div><button class="close-inspector" data-action="close-inspector" aria-label="Cerrar inspector">×</button></div>
+        <div class="selection-card"><div class="selection-symbol rack-symbol">▤</div><div><span class="eyebrow amber">SELECCIONADO</span><strong id="selected-name">Alineación rack</strong><span id="selected-code" class="mono muted">R-01 · Estructura</span></div></div>
         <div class="inspector-scroll">
-          <section class="form-section"><div class="section-title">Identificación <span>⌄</span></div><label>Identificador<input id="prop-code" value="R-01" /></label><label>Descripción<input id="prop-label" value="Alineación rack" /></label></section>
-          <section class="form-section"><div class="section-title">Geometría <span>⌄</span></div><label id="system-family-label">Familia de almacenaje<select id="prop-system">${engineeringCatalog.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label><div id="family-fields" class="family-fields"></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Módulos<input id="prop-bays" type="number" min="1" max="100" step="1" value="1" /><em>uds</em></label><label>Doble fila<input id="prop-double" type="checkbox" /></label><label>Girado 90°<input id="prop-rotated" type="checkbox" /></label><label>Cota 1er nivel<input id="prop-first" type="number" min="100" step="50" /><em>mm</em></label><label>Paso niveles<input id="prop-pitch" type="number" min="100" step="50" /><em>mm</em></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Dimensiones preliminares · <span>verificar con fabricante</span></div></section>
-          <section class="form-section"><div class="section-title">Prestaciones <span>⌄</span></div><label>Carga declarada por nivel<div class="input-with-suffix"><input id="prop-load" type="number" min="0" max="100000" step="50" placeholder="Sin dato" /><span>kg</span></div></label><small class="muted">No representa carga admisible del rack.</small><label>Material<div class="select-like">Pendiente de fabricante <span>⌄</span></div></label></section>
-          <section class="form-section"><div class="section-title">Capa y representación <span>⌄</span></div><label>Capa<div class="select-like"><span class="layer-dot structure"></span>Estructura <span>⌄</span></div></label><label>Color<div class="color-row"><span class="color-swatch"></span><span class="mono">#D18A3E</span><button class="small-link">Cambiar</button></div></label></section>
-          <section class="notes-section"><div class="section-title">Notas técnicas <span>⌄</span></div><textarea id="prop-notes">Anteproyecto. Cargas admisibles, masa, perfiles, anclajes y holguras pendientes de fabricante e ingeniería.</textarea></section>
+          <section class="form-section"><div class="section-title">Identificación</div><label>Identificador<input id="prop-code" value="R-01" /></label><label>Descripción<input id="prop-label" value="Alineación rack" /></label></section>
+          <section class="form-section"><div class="section-title">Geometría</div><label id="system-family-label">Familia de almacenaje<select id="prop-system">${engineeringCatalog.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></label><div id="family-fields" class="family-fields"></div><div class="field-grid"><label>Longitud L<input id="prop-length" type="number" min="900" max="15000" step="50" value="2700" /><em>mm</em></label><label>Módulos<input id="prop-bays" type="number" min="1" max="100" step="1" value="1" /><em>uds</em></label><label>Doble fila<input id="prop-double" type="checkbox" /></label><label>Girado 90°<input id="prop-rotated" type="checkbox" /></label><label>Cota 1er nivel<input id="prop-first" type="number" min="100" step="50" /><em>mm</em></label><label>Paso niveles<input id="prop-pitch" type="number" min="100" step="50" /><em>mm</em></label><label>Profundidad D<input id="prop-depth" type="number" min="400" max="10000" step="50" value="1100" /><em>mm</em></label><label>Niveles<input id="prop-levels" type="number" min="1" max="20" step="1" value="3" /><em>uds</em></label><label>Altura total<input id="prop-height" type="number" min="100" max="35000" step="100" value="4200" /><em>mm</em></label></div><div class="hint-line">Dimensiones preliminares · <span>verificar con fabricante</span></div></section>
+          <section class="form-section"><div class="section-title">Prestaciones</div><label>Carga declarada por nivel<div class="input-with-suffix"><input id="prop-load" type="number" min="0" max="100000" step="50" placeholder="Sin dato" /><span>kg</span></div></label><small class="muted">No representa carga admisible del rack.</small><label>Material<span class="select-like">Pendiente de fabricante</span></label></section>
+          <section class="form-section"><div class="section-title">Capa y representación</div><label>Capa<span class="select-like"><span class="layer-dot structure"></span>Estructura</span></label><label>Color<div class="color-row"><input id="prop-color" type="color" aria-label="Color del elemento" value="#d18a3e" /><span id="prop-color-value" class="mono">#D18A3E</span></div></label></section>
+          <section class="notes-section"><div class="section-title">Notas técnicas</div><textarea id="prop-notes">Anteproyecto. Cargas admisibles, masa, perfiles, anclajes y holguras pendientes de fabricante e ingeniería.</textarea></section>
         </div>
         <div class="inspector-actions"><button class="danger-btn" data-action="delete">Eliminar</button><button class="apply-btn" data-action="apply">Aplicar cambios <span>↵</span></button></div>
       </aside>
     </div>
-    <div class="layers-panel hidden" id="layersPanel"><div class="panel-title"><span>Capas del plano</span><button data-action="layers">×</button></div><div class="layers-list">${Object.entries(layerNames).map(([key,name],i)=>`<div class="layer-row"><span class="layer-visibility">◉</span><span class="layer-color layer-${key}"></span><span>${name}</span><span class="layer-count">${i===0?'4':i===1?'3':i===2?'2':i===3?'1':'—'}</span></div>`).join('')}</div></div>
+    <div class="layers-panel hidden" id="layersPanel"><div class="panel-title"><span>Capas del plano</span><button data-action="layers">×</button></div><div class="layers-list">${Object.entries(layerNames).map(([key,name],i)=>`<button type="button" class="layer-row" data-toggle-layer="${key}" aria-pressed="true"><span class="layer-visibility">◉</span><span class="layer-color layer-${key}"></span><span>${name}</span><span class="layer-count">${state.components.filter(c=>c.layer===key).length}</span></button>`).join('')}</div></div>
     <div class="export-modal hidden" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
       <div class="export-card">
         <div class="export-head"><div><span class="eyebrow amber">DOCUMENTACIÓN</span><h2 id="exportTitle">Exportar proyecto</h2><p>Genera entregables con escala, cotas y lista de materiales.</p></div><button class="close-inspector" data-action="close-export">×</button></div>
@@ -413,7 +414,7 @@ function flatMarkup(c) {
       : family==='movil' ? `<path d="M${c.x} ${c.y+4} H${c.x+c.w} M${c.x} ${c.y+c.h-4} H${c.x+c.w}" stroke="#5bc0be" stroke-width="3"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle" fill="#5bc0be" font-size="9">CARRILES · ${c.familyParams?.chasis ?? '—'} CHASIS</text>`
       : family==='cantilever' ? Array.from({length:c.bays+1},(_,i)=>`<path d="M${c.x+i*c.w/c.bays} ${c.y+3} v${c.h-6} m-5 0 h10" stroke="#e0b24d" stroke-width="2"/>`).join('')
       : ['media','ligera'].includes(family) ? Array.from({length:c.levels},(_,i)=>`<path d="M${c.x+5} ${c.y+(i+1)*c.h/(c.levels+1)} H${c.x+c.w-5}" stroke="#5bc0be" stroke-width="1.5"/>`).join('') : '';
-    return `<g class="component rack-component${selectedClass}" data-id="${c.id}" tabindex="0"><title>${esc(c.code)} · ${dimensions.lengthMm} × ${dimensions.depthMm} × ${dimensions.heightMm} mm · ${c.levels} niveles · ${loadLabel}</title><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><path class="rack-frame" d="M${c.x} ${c.y+c.h} V${c.y} M${c.x+c.w} ${c.y+c.h} V${c.y} M${c.x} ${c.y+c.h-8} H${c.x+c.w} ${beams}"/><path class="rack-brace" d="M${c.x+8} ${c.y+10} L${c.x+c.w/2} ${c.y+c.h-9} M${c.x+c.w/2} ${c.y+10} L${c.x+c.w-8} ${c.y+c.h-9}"/>${pallets}${symbols}<rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="136" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)} · ${esc(familyName)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${c.x-10}" y="${c.y-10}" width="${c.w+20}" height="${c.h+20}"/><circle class="handle" cx="${c.x-10}" cy="${c.y-10}" r="4"/><circle class="handle" cx="${c.x+c.w+10}" cy="${c.y+c.h+10}" r="4"/>` : ''}</g>`;
+    return `<g class="component rack-component${selectedClass}" data-id="${c.id}" style="--system-color:${esc(c.color || '#d18a3e')}" tabindex="0"><title>${esc(c.code)} · ${dimensions.lengthMm} × ${dimensions.depthMm} × ${dimensions.heightMm} mm · ${c.levels} niveles · ${loadLabel}</title><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><path class="rack-frame" d="M${c.x} ${c.y+c.h} V${c.y} M${c.x+c.w} ${c.y+c.h} V${c.y} M${c.x} ${c.y+c.h-8} H${c.x+c.w} ${beams}"/><path class="rack-brace" d="M${c.x+8} ${c.y+10} L${c.x+c.w/2} ${c.y+c.h-9} M${c.x+c.w/2} ${c.y+10} L${c.x+c.w-8} ${c.y+c.h-9}"/>${pallets}${symbols}<rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="136" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)} · ${esc(familyName)}</text>${c.id === state.selectedId ? `<rect class="selection-box" x="${c.x-10}" y="${c.y-10}" width="${c.w+20}" height="${c.h+20}"/><circle class="handle" cx="${c.x-10}" cy="${c.y-10}" r="4"/><circle class="handle" cx="${c.x+c.w+10}" cy="${c.y+c.h+10}" r="4"/>` : ''}</g>`;
   }
   if (c.type === 'dock') return `<g class="component dock-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="dock-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="2"/><path d="M${c.x+c.w*.15} ${c.y+c.h*.16} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.31} H${c.x+c.w*.85} M${c.x+c.w*.15} ${c.y+c.h*.46} H${c.x+c.w*.85}"/><path class="dock-arrow" d="M${c.x+c.w/2} ${c.y+c.h*.82} v-${c.h*.22} m0 0 -8 8 m8-8 8 8"/><text x="${c.x+c.w/2}" y="${c.y+c.h*.9}" text-anchor="middle">MUELLE</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
   return `<g class="component guard-component${selectedClass}" data-id="${c.id}"><rect class="component-hit" x="${c.x-8}" y="${c.y-8}" width="${c.w+16}" height="${c.h+16}"/><rect class="guard-shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/><path d="M${c.x+c.w*.22} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.5} ${c.y+c.h*.17}v${c.h*.66} M${c.x+c.w*.78} ${c.y+c.h*.17}v${c.h*.66}"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+4}" text-anchor="middle">PROTECCIÓN</text><rect class="component-label-bg" x="${c.x+8}" y="${c.y-27}" width="72" height="18" rx="2"/><text class="component-label" x="${c.x+14}" y="${c.y-14}">${esc(c.code)}</text></g>`;
@@ -458,7 +459,8 @@ function renderComponents() {
   if (state.view !== 'Planta') { renderDrawingView(); return; }
   fitCanvas();
   const room = meta.room ? `<rect class="room-outline" x="0" y="0" width="${meta.room.lengthMm * PX_PER_MM}" height="${meta.room.widthMm * PX_PER_MM}"/>` : '';
-  componentsLayer.innerHTML = room + state.components.filter(c => c.layer === state.activeLayer || c.id === state.selectedId || state.activeLayer === 'estructura').map(componentMarkup).join('');
+  componentsLayer.innerHTML = room + state.components.filter(c => !state.hiddenLayers[c.layer]).map(componentMarkup).join('');
+  document.querySelectorAll('[data-toggle-layer]').forEach(row => { const key = row.dataset.toggleLayer, visible = !state.hiddenLayers[key]; row.setAttribute('aria-pressed', String(visible)); row.querySelector('.layer-visibility').textContent = visible ? '◉' : '○'; row.querySelector('.layer-count').textContent = String(state.components.filter(c => c.layer === key).length); });
   componentsLayer.querySelectorAll('.component').forEach(el => {
     el.addEventListener('pointerdown', startDrag);
     el.addEventListener('click', () => selectComponent(el.dataset.id));
@@ -479,6 +481,9 @@ function selectComponent(id) {
   document.querySelector('#selected-code').textContent = `${c.code} · ${layerNames[c.layer]}`;
   document.querySelector('#prop-code').value = c.code;
   document.querySelector('#prop-label').value = c.label;
+  document.querySelector('#prop-notes').value = c.notes ?? 'Anteproyecto. Cargas admisibles, masa, perfiles, anclajes y holguras pendientes de fabricante e ingeniería.';
+  document.querySelector('#prop-color').value = /^#[0-9a-fA-F]{6}$/.test(c.color || '') ? c.color : '#d18a3e';
+  document.querySelector('#prop-color-value').textContent = document.querySelector('#prop-color').value.toUpperCase();
   document.querySelector('#prop-length').value = dimensions.lengthMm;
   document.querySelector('#prop-depth').value = dimensions.depthMm;
   document.querySelector('#prop-levels').value = c.levels;
@@ -645,6 +650,8 @@ function applyProps() {
   }
   c.code = document.querySelector('#prop-code').value.trim() || c.code;
   c.label = document.querySelector('#prop-label').value.trim() || c.label;
+  c.notes = document.querySelector('#prop-notes').value;
+  c.color = document.querySelector('#prop-color').value;
   Object.assign(c, values);
   if (c.type === 'aisle') c.aisleWidthMm = values.depthMm;
   sizeItem(c);
@@ -711,7 +718,8 @@ function renderEngineeringPanel() {
     unitSelect.append(archiveUnit);
   }
   if (mobileArchive) state.engineering.params.unit = 'archivo';
-  [...unitSelect.options].forEach(option => { option.disabled = mobileArchive && option.value !== 'archivo'; });
+  else if (state.engineering.params.unit === 'archivo') state.engineering.params.unit = 'europalet';
+  [...unitSelect.options].forEach(option => { option.disabled = mobileArchive ? option.value !== 'archivo' : option.value === 'archivo'; });
   document.querySelectorAll('.catalog-filter').forEach(b=>b.classList.toggle('active',b.dataset.engCategory===category));
   document.querySelector('#systemCatalog').innerHTML=engineeringCatalog.filter(s=>category==='todos'||s.category===category).map(s=>`<button class="system-tile ${s.id===sys.id?'selected':''}" data-select-system="${s.id}"><span class="mono">${s.code} · ${s.flow}</span><strong>${s.name}</strong><small>${s.meta}</small></button>`).join('');
   document.querySelector('#eng-system-code').textContent=`${sys.code} · ${sys.flow}`; document.querySelector('#eng-system-summary').textContent=sys.summary;
@@ -1012,6 +1020,7 @@ document.addEventListener('click', e => {
   const actionEl = e.target.closest('[data-action]'); const toolEl = e.target.closest('[data-tool]'); const viewEl = e.target.closest('[data-view]');
   if (toolEl) { state.activeTool = toolEl.dataset.tool; updateToolButtons(); showToast(state.activeTool === 'select' ? 'Herramienta de selección activa' : 'Haz clic en el plano para colocar el elemento'); return; }
   if (viewEl) { updateView(viewEl.dataset.view); return; }
+  const layerEl = e.target.closest('[data-toggle-layer]'); if (layerEl) { const key = layerEl.dataset.toggleLayer; state.hiddenLayers[key] = !state.hiddenLayers[key]; renderComponents(); return; }
   const categoryEl = e.target.closest('[data-eng-category]'); if (categoryEl) { state.engineering.category=categoryEl.dataset.engCategory; renderEngineeringPanel(); return; }
   const systemEl = e.target.closest('[data-select-system]'); if (systemEl) { selectEngineeringSystem(systemEl.dataset.selectSystem); return; }
   const presetEl = e.target.closest('[data-eng-preset]'); if (presetEl) { applyEngineeringPreset(Number(presetEl.dataset.engPreset)); return; }
@@ -1027,6 +1036,8 @@ document.addEventListener('click', e => {
   if (action === 'close-engineering') document.querySelector('#engineeringModal').classList.add('hidden');
   if (action === 'apply-engineering') applyEngineeringToPlan();
   if (action === 'layers') { document.querySelector('#layersPanel').classList.toggle('hidden'); }
+  if (action === 'close-inspector') document.querySelector('.workspace').classList.add('inspector-collapsed');
+  if (action === 'inspector') document.querySelector('.workspace').classList.remove('inspector-collapsed');
   if (action === 'apply') applyProps();
   if (action === 'delete') { const index = state.components.findIndex(c => c.id === state.selectedId); if (index >= 0) { recordHistory(); const removed = state.components.splice(index,1)[0]; state.selectedId = state.components[0]?.id ?? null; renderComponents(); if (state.selectedId) selectComponent(state.selectedId); updateComponentCount(); showToast(`${removed.code} eliminado`); } }
   if (action === 'save') saveProject();
@@ -1041,7 +1052,12 @@ document.addEventListener('click', e => {
   if (action === 'export-project') exportProjectFile();
   if (action === 'export-bom-dxf') { downloadFile('rackdraft-bom.dxf', buildBomDxf(), 'application/dxf'); showToast('BOM DXF descargada'); }
   if (action === 'print') { showToast('Preparando documentación imprimible…'); setTimeout(() => window.print(), 400); }
-  if (action === 'legend') { showToast('Leyenda: 4 racks · 1 muelle · 1 protección'); }
+  if (action === 'legend') {
+    const counts = state.components.reduce((a,c) => (a[c.type]=(a[c.type]||0)+1,a), {});
+    const labels = {rack:['rack','racks'], aisle:['pasillo','pasillos'], dock:['muelle','muelles'], guard:['protección','protecciones'], annotation:['nota','notas']};
+    const summary = Object.entries(labels).filter(([key])=>counts[key]).map(([key,forms])=>`${counts[key]} ${forms[counts[key] === 1 ? 0 : 1]}`).join(' · ');
+    showToast(summary || 'Sin elementos en el plano');
+  }
   if (action === 'help') { showToast('Atajos: V selección · D cota · N nota · ⌘S guardar · ⌘Z deshacer · ⇧⌘Z rehacer'); }
 });
 
@@ -1057,6 +1073,8 @@ document.addEventListener('input', e => {
     document.querySelector('#selected-name').textContent = e.target.value;
   }
   if (e.target.matches('#prop-code, #prop-label')) renderComponents();
+  if (e.target.matches('#prop-notes')) c.notes = e.target.value;
+  if (e.target.matches('#prop-color')) document.querySelector('#prop-color-value').textContent = e.target.value.toUpperCase();
 });
 document.addEventListener('focusout', e => {
   if (!e.target.matches('#prop-code, #prop-label') || !propertyEditSnapshot) return;

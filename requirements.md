@@ -38,5 +38,10 @@ Aplicación web en español para que el técnico prepare una oferta de diseño e
 - La configuración de cajetín y escala pertenece al proyecto y se refleja en el PDF de plano.
 - Los documentos originales del ZIP permanecen fuera del bundle; solo se guardan metadatos/referencias y estado de revisión.
 
+## Independencia de plataforma
+- La aplicación ejecutable y su compilación deben funcionar sin SDK, API, autenticación, analítica, almacenamiento ni alojamiento de Manus AI.
+- Mantener Vite y los paquetes versionados del proyecto como dependencias de compilación; el resultado estático debe poder publicarse y usarse desde GitHub Pages o cualquier servidor estático compatible.
+- No incluir manifiestos o rutas exclusivos de Manus en el bundle publicado.
+
 ## Límites explícitos
 RackDraft es solo una herramienta de trabajo para preparar diseño/implantación y una oferta técnica preliminar; puede publicarse como aplicación, pero nunca se dará como cálculo válido para proyecto. No sustituye cálculo estructural conforme a norma ni comprobaciones de solera/cimentación, anclajes, acción sísmica, estabilidad, tolerancias o condiciones locales. El ingeniero competente y el fabricante deben revisar, ajustar y aprobar el proyecto posterior.
